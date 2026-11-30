@@ -137,6 +137,44 @@ public final class ShowtimeHooks {
 		trainersListener.accept(trainers);
 	}
 
+	private static java.util.function.Supplier<Float> effectSpeed = () -> 1f;
+	private static long effectClock;
+	private static long effectClockReal = -1;
+
+	/**
+	 * (1.8, 2026-11-30) How fast the battle's effects play, read every tick: 1 as filmed, 2 twice as fast. Moves and set
+	 * pieces (Mega Evolution, Z-Move, Tera...) follow it, so that a battle replayed faster stays in step with its show.
+	 * Phantasmon: its battle replays at ×2 and ×5. Kept between 0.25 and 8.
+	 */
+	public static void setEffectSpeed(java.util.function.Supplier<Float> speed) {
+		effectSpeed = speed == null ? () -> 1f : speed;
+	}
+
+	/** (1.8) The effects' speed now ({@link #setEffectSpeed}), 1 by default. */
+	public static float effectSpeed() {
+		try {
+			Float speed = effectSpeed.get();
+			return speed == null || !(speed > 0f) ? 1f : Math.max(0.25f, Math.min(8f, speed));
+		} catch (RuntimeException ex) {
+			return 1f;
+		}
+	}
+
+	/**
+	 * (1.8) A clock in milliseconds that runs at the effects' speed ({@link #setEffectSpeed}): wall time when the speed
+	 * is 1. Only differences between two readings mean something.
+	 */
+	public static synchronized long effectClockMillis() {
+		long real = System.currentTimeMillis();
+		if (effectClockReal >= 0) {
+			effectClock += Math.round((real - effectClockReal) * (double) effectSpeed());
+		} else {
+			effectClock = real;
+		}
+		effectClockReal = real;
+		return effectClock;
+	}
+
 	private static java.util.function.Supplier<String> ambianceOverride = () -> null;
 
 	/**

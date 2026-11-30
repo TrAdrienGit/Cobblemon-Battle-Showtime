@@ -255,6 +255,9 @@ remove it from roadmap.md.
   `assets/phantasmon/sounds/music/` layout is still read.
 - A pack track replaces the music the server plays through Cobblemon; without one, Cobblemon's stays.
 - In battle: current track (click → list, wheel to scroll, click to play), volume − / bar / +, next track.
+  Drawn in screen pixels (2026-11-30): half-transparent keys with one-pixel edges and nothing behind them, labels centred in the uniform
+  font at two screen pixels per font pixel (smaller before being cut), a button's state in its label's colour; the
+  colours are Showtime's or those another mod gives (`ShowtimeHooks.setPanelStyle`).
 - Music page of the menu: filter by generation (All, Gen I to IX, Other for spin-offs and fan games), from the
   `<game>_` prefix of the file names, and a Favourites filter. Untick tracks there, star favourites, enable or
   disable every track shown at once, and "Only play my favourites" (a folder without a ticked favourite plays all its

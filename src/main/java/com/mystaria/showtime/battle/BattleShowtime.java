@@ -152,7 +152,8 @@ public final class BattleShowtime {
 		entity = target;
 		change = visual;
 		teraType = type;
-		start = System.currentTimeMillis();
+		// The effects' clock: a set piece keeps pace with a battle replayed faster (API 1.8).
+		start = com.mystaria.showtime.api.ShowtimeHooks.effectClockMillis();
 		climaxDone = false;
 		cues.clear();
 		findTrainer(target);
@@ -204,7 +205,7 @@ public final class BattleShowtime {
 
 	/** Seconds since the set piece began. */
 	static float time() {
-		return start < 0 ? 0f : (System.currentTimeMillis() - start) / 1000f;
+		return start < 0 ? 0f : (com.mystaria.showtime.api.ShowtimeHooks.effectClockMillis() - start) / 1000f;
 	}
 
 	static Kind kind() {

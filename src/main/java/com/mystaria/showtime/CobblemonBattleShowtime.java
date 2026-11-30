@@ -26,6 +26,9 @@ public class CobblemonBattleShowtime implements ClientModInitializer {
 	private static final net.minecraft.client.KeyMapping MENU_KEY = new net.minecraft.client.KeyMapping(
 			"key.cobblemon_battle_showtime.menu", org.lwjgl.glfw.GLFW.GLFW_KEY_N, "key.categories.cobblemon_battle_showtime");
 
+	/** Move steps owed to the effects' speed (API 1.8), carried from one tick to the next. */
+	private static float moveSteps;
+
 	/** Whether a key pressed in a screen is the menu's: pressed again, it closes the menu. */
 	public static boolean isMenuKey(int keyCode, int scanCode) {
 		return MENU_KEY.matches(keyCode, scanCode);
@@ -45,7 +48,13 @@ public class CobblemonBattleShowtime implements ClientModInitializer {
 			ClassicBattles.tick();
 			com.mystaria.showtime.emote.TrainerEmotes.tick();
 			com.mystaria.showtime.ambiance.BattleAmbiance.tick();
-			com.mystaria.showtime.move.MoveEffects.tick();
+			// Moves follow the effects' speed (API 1.8): several steps a tick when a battle is replayed faster.
+			moveSteps += com.mystaria.showtime.api.ShowtimeHooks.effectSpeed();
+			int steps = (int) moveSteps;
+			moveSteps -= steps;
+			for (int i = 0; i < steps; i++) {
+				com.mystaria.showtime.move.MoveEffects.tick();
+			}
 			com.mystaria.showtime.classic.BallSignals.tick();
 			com.mystaria.showtime.move.BallOpening.tick();
 			com.mystaria.showtime.move.BallRecall.tick();
