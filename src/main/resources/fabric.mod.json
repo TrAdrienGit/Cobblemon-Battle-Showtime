@@ -6,7 +6,7 @@
 	"description": "Turns Cobblemon battles into a show, client-side: trainer and Pokémon animations, move effects, camera moves, intros, ambiances and music.",
 	"icon": "assets/cobblemon_battle_showtime/icon.png",
 	"authors": [
-		"Mystaria"
+		"MystAria"
 	],
 	"license": "Apache-2.0",
 	"environment": "client",

@@ -240,7 +240,8 @@ unticked tracks (`disabled`), the favourites (`favorites`) and `onlyFavorites`;
 
 - `art/icons/`: sources of the official images, edited with Paint.NET (`.pdn`): the mod icon, the resource pack icon,
   the title banners and the Cobblemon logo used on them.
-- `art/ambiances/` and `art/intros/`: the gallery, built by `tools/gallery.py` from in-game recordings: one
+- `art/ambiances/` and `art/intros/`: the gallery, built by `tools/gallery.py` from in-game recordings (folder:
+  `SHOWTIME_VIDEOS`, default `~/Videos`): one
   screenshot and one 3-second clip each, and a looping crossfade reel (MP4 and GIFs).
 
 Copies of the icons are shipped at 512 px:

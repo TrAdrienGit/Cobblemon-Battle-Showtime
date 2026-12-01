@@ -3,30 +3,35 @@
 For each ambiance or intro: a screenshot and a 3-second clip, then a reel chaining them with crossfades that loops
 without a jump (MP4, a 640 px GIF and a lighter 400 px GIF), in art/<kind>/. The recordings and the time of each
 clip are listed in SETS. Set pieces are longer and shown one by one: a clip and a GIF each (640 px and 400 px), no
-reel. The ffmpeg used can be given in the FFMPEG environment variable.
+reel. The recordings are read from the folder in the SHOWTIME_VIDEOS environment variable (default: ~/Videos). The
+ffmpeg used can be given in the FFMPEG environment variable (default: the one of the imageio-ffmpeg package).
 """
 import os
 import subprocess
 import sys
 
-FF = os.environ.get("FFMPEG") or r"C:\Users\adrie\AppData\Roaming\Python\Python313\site-packages\imageio_ffmpeg\binaries\ffmpeg-win-x86_64-v9.0.2.exe"
+FF = os.environ.get("FFMPEG")
+if not FF:
+    import imageio_ffmpeg
+    FF = imageio_ffmpeg.get_ffmpeg_exe()
+VIDEOS = os.environ.get("SHOWTIME_VIDEOS") or os.path.expanduser("~/Videos")
 KIND = sys.argv[1] if len(sys.argv) > 1 else "ambiances"
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "art")
 SETS = {
-    "ambiances": (r"D:\Main_user_data\Video\Ambiances.mp4", 0, [
+    "ambiances": (os.path.join(VIDEOS, "Ambiances.mp4"), 0, [
         ("abyss", 1), ("arcade", 29), ("blizzard", 74), ("corrupted", 124), ("cosmos", 174), ("disco", 219),
         ("fairy_tale", 254), ("inferno", 309), ("meadow", 359), ("mirage", 399), ("starry_night", 444),
         ("sakura_festival", 479), ("silver_screen", 524), ("spectral", 554), ("storm", 609), ("synthwave", 644),
         ("ultra_space", 697)]),
     # Intros: (name, clip start, screenshot time).
-    "intros": (r"D:\Main_user_data\Video\intros.mp4", 1, [
+    "intros": (os.path.join(VIDEOS, "intros.mp4"), 1, [
         ("rby_clock", 11.5, 13.5), ("gsc_stairs", 18.5, 20.5), ("emerald", 24.5, 27.0), ("colosseum_swirl", 29.5, 31.5),
         ("diamond_pearl", 39.0, 41.0), ("pbr_card", 45.5, 47.0), ("pbr_entrance", 52.0, 53.0), ("pbr_face_off", 64.5, 67.0),
         ("dp_blinds", 71.0, 73.5), ("black_white", 77.5, 80.0), ("xy", 83.0, 85.0), ("oras_silhouette", 88.5, 90.5),
         ("sm_vortex", 95.5, 98.0), ("usum_surge", 102.5, 104.5), ("sword_shield", 109.5, 111.0),
         ("sv_showdown", 116.5, 118.0)]),
     # Set pieces (2026-11-25): (name, start, end), each played whole.
-    "set_pieces": (r"D:\Main_user_data\Video\Enregistrements d’écran\Enregistrement de l'écran 2026-11-25 234749.mp4", 0, [
+    "set_pieces": (os.path.join(VIDEOS, "Enregistrements d’écran", "Enregistrement de l'écran 2026-11-25 234749.mp4"), 0, [
         ("mega_evolution", 23.2, 30.0), ("z_move", 50.2, 56.0), ("terastallization", 74.9, 81.7)]),
 }
 SRC, HAS_SHOT, CLIPS = SETS[KIND]
