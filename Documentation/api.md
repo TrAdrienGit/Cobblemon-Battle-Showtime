@@ -88,6 +88,8 @@ A set piece request: `pnx`, Pokémon `uuid`, `species`, `aspect`. Aspects: `Z_PO
 3. Send-outs: `BattleCinematic.beginSendOuts(localSpot, opponentSpot)` or `skipSendOuts()`.
 4. Set pieces: `BattleShowtime.play(transformation)`; `playing()` and `pauseSeconds(aspect)` to time your battle;
    `onSentOut(entity, uuid)` re-applies a Tera glow after a switch.
+   For a battle seen from afar (no camera, overlay nor pause), `BattleShowtime.playInWorld(transformation, entity)`
+   plays only the climax round the Pokémon (flash, burst, model switch, Tera glow).
 5. End: `BattleCameraDirector.stop()`, `BattleCinematic.stop()`, `BattleShowtime.clear()`.
 
 Moves, Poké Balls, field and Pokémon effects need nothing: dispatch Cobblemon's own packets locally through its

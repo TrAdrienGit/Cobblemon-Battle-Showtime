@@ -2,6 +2,8 @@
 
 For players, see the [project README](../README.md). For coding agents, start with [`CLAUDE.md`](../CLAUDE.md).
 
+**Last full review: 2026-12-01, on commit `2c9adfe`.**
+
 | File | Content |
 |---|---|
 | [architecture.md](architecture.md) | Packages, battle flow, mixins, threads, tools |

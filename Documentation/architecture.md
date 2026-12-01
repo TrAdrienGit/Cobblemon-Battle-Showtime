@@ -74,6 +74,9 @@ classic path ignores them.
 | `MusicManagerMixin` | Minecraft's music manager | Our track instead of the game's music during a battle. |
 | `ClientLevelAmbianceMixin`, `ClientLevelDataAmbianceMixin`, `DimensionSpecialEffectsAmbianceMixin`, `FogRendererAmbianceMixin`, `LevelWeatherAmbianceMixin` | Level, sky, fog, weather | Ambiance time, sky, fog and weather. |
 | `LevelRendererHideWorldMixin`, `BlockEntityRenderDispatcherHideWorldMixin` | Level renderer | The "cosmos" ambiance hides the world. |
+| `LivingEntityRendererTintMixin` | Living entity renderer | Set pieces' model colours (`BattleShowtime.modelColor`): black Mega silhouettes, a terastallized Pokémon's crystal tint; multiplies the texture. |
+| `GuiCrosshairMixin` | Minecraft's `Gui` | No crosshair while Showtime films (battle camera, intro, set piece). |
+| `MinecraftLeagueWayMixin` | `Minecraft.setScreen`, priority 500 | Before LeagueWay takes the battle screen for its intro, tells it Showtime's intro already played (`LeagueWayCompat`); never cancels. |
 
 ## Threads and lifetimes
 
@@ -91,6 +94,11 @@ classic path ignores them.
 | `move_table.py` | `Documentation/move-usage.csv` (Smogon usage, used to prioritise polish) |
 | `ambiances.py` | `assets/cobblemon_battle_showtime/ambiances/*.json` |
 | `filters.py` | The screen filter shaders under `assets/cobblemon_battle_showtime/shaders/` |
+| `stadiums.py` | `assets/cobblemon_battle_showtime/stadiums/*.json` and the presets (stadium + ambiance) |
+| `move_capture.py` | Films moves with nobody at the keyboard (`gradlew runCapture`, capture mod in `src/capture`), before and after a redraw (not part of the build) |
+| `scene_capture.py` | Pictures every preset or stadium as a battle seen from afar, same capture mod (not part of the build) |
+| `move_redraws.py` | `Documentation/move-redraws.md`: every move, and the batches redone with the capture tool |
+| `gallery.py` | Screenshots, clips and looping reels of ambiances, intros and set pieces in `art/` (not part of the build) |
 | `normalize_music.py` | Measures and evens out the loudness of a music pack (−14 LUFS, −1.5 dBTP; not part of the build) |
 | `music_names.py` | Renames a folder of music tracks to `<game>_<title>.ogg` (not part of the build) |
 | `trainer_animations.py` | `assets/cobblemon_battle_showtime/player_animations/*.json` |

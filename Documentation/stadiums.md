@@ -1,5 +1,8 @@
 # Stadiums and ambiances: the split (plan, 2026-11-19)
 
+Status: **done**. Every step below landed; the stadiums, built of real blocks since, were validated in game on
+2026-11-20. What exists today is described in [features.md](features.md) and [data-formats.md](data-formats.md).
+
 Today one ambiance JSON holds two different things: the **place** (the world hidden, a floor, a vault, an island,
 stands) and the **atmosphere** (sky, fog, light, particles, sounds, filters, moments). A scene ambiance hides any arena
 a player built, so a gym leader must choose between their own build and a strong effect. The plan: split the two, so
@@ -24,7 +27,7 @@ any stadium (or none: the real world) can be combined with any ambiance.
 ## Anchors: how an ambiance finds where to put its props
 
 An ambiance never knows the place. It asks for **anchors**: surfaces round the field where a prop can stand, hang or
-cling. Anchors come from one interface, `AnchorSource`, with two implementations:
+cling. Anchors come from one class, `Anchors`, with two sources:
 
 - **The real world** (no stadium): a scan of the blocks round the field.
 - **A stadium**: its own built surfaces (the cave's vault, the island's rim), given exactly, no scan.
@@ -129,10 +132,10 @@ top as shortcuts. A stadium can list recommended ambiances, shown first. The pre
 
 ## Steps
 
-1. `AnchorSource` + the world scan + `props` (crystal, stalactite, stalagmite, drip) in ambiances; the cave props move
+1. `Anchors` + the world scan + `props` (crystal, stalactite, stalagmite, drip) in ambiances; the cave props move
    out of `cavern`.
 2. Stadiums: loader, `stadiums/` files, the stadium layers moved out of `Ambiance`, the Cave and Volcanic Den stadiums,
-   the stadium as an `AnchorSource`, the shared light.
+   the stadium as a source of `Anchors`, the shared light.
 3. Presets, so Cosmos, Ultra Space and Champion's Stage keep working unchanged; check every existing ambiance renders
    as before (hard rule: foreign battles stay intact).
 4. Menu (two choices, presets) and the public API addition; `api.md`, `data-formats.md`, `features.md`.

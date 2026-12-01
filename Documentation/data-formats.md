@@ -227,12 +227,21 @@ tracks to this convention (game acronym, then the title without "pokemon", "ost"
   "musicVolume": 1.0,
   "trainerProfile": { "guard": "guard_2" },
   "ambiance": "none",
+  "stadium": null,
+  "biomeScene": false,
+  "leagueWayIntro": false,
   "checkUpdates": true,
-  "cameraVersion": 0
+  "cameraVersion": 0,
+  "calmEffects": false
 }
 ```
 
-`ghost` is the settings of battles staged through the API. `config/cobblemon_battle_showtime-music.json` holds the
+`ghost` is the settings of battles staged through the API. `stadium`: an id, `none` (the world as it is), or absent:
+the stadium of the preset `ambiance` names, if any. `biomeScene`: the stadium and ambiance follow the place the player
+stands in (biome, climate, underground, under water) instead of `ambiance` and `stadium`. `leagueWayIntro`: with
+LeagueWay installed, its intro plays instead of Showtime's. `cameraVersion`: 0 = always the latest camera.
+`calmEffects`: no strobe nor darkness flickers, softer flashes, no screen filter on the battle's moments, half the
+particles. `config/cobblemon_battle_showtime-music.json` holds the
 unticked tracks (`disabled`), the favourites (`favorites`) and `onlyFavorites`;
 `config/cobblemon_battle_showtime-intros.json` the same for the intros, by intro name. Both are written atomically; a missing or broken file means the defaults.
 

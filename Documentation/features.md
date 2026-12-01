@@ -32,7 +32,11 @@ remove it from roadmap.md.
 - Free camera ⇄ cinematic with one click on the battle screen; per-battle-kind default in the settings.
 - Hiding the battle screen with Cobblemon's R key frees the camera too; showing it again brings the cinematic camera
   back, unless the player had switched it off themselves (2026-11-11).
-- No first-person hand during cinematic shots.
+- No first-person hand during cinematic shots, and no crosshair while Showtime films.
+- Doubles battles (2026-11-27): the cameras frame the middle of a side's two active Pokémon
+  (`BattleStage.activePokemons`), and the battle panel keeps clear of Cobblemon's doubles tiles.
+- Effect speed (API 1.8, 2026-11-30): another mod may speed up or slow down the staged effects
+  (`ShowtimeHooks.setEffectSpeed`, 0.25 to 8; Phantasmon's replays at ×2 and ×5).
 
 ## Intros (`battle/BattleIntroScreen`)
 
@@ -289,3 +293,5 @@ remove it from roadmap.md.
   known-bugs.md).
 - DeltaClient (Cobblemon Academy modpack): staging survives its cancelled handlers.
 - Cobblemon Battle Extras: the panel moves aside and draws under its overlays.
+- LeagueWay (2026-11-19): Showtime's intro plays and LeagueWay's is skipped, unless the player picks "LeagueWay's
+  intro" in the Intros page (`leagueWayIntro`); see compatibility.md.
