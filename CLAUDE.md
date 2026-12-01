@@ -16,6 +16,21 @@ Two kinds of battle feed it:
 - **Battles staged by another mod through the public API** (`api/`): Phantasmon's locally simulated "Ghost" battles.
   Their packets go through the same Cobblemon handlers, flagged by `ShowtimeHooks.handlingForeignPacket()`.
 
+## Project sheet
+
+| Setting | Value |
+|---|---|
+| Distribution | public GitHub, Modrinth and CurseForge |
+| Main branch | main |
+| Commit | after her in-game validation |
+| Push | with the commit |
+| Deployment | automatic (see the family `CLAUDE.md`) |
+| Release | on her order; she publishes on the mod platforms |
+| Version | `gradle.properties` |
+| Code and commit language | English |
+| Documentation language | English |
+| License | Apache-2.0 |
+
 ## Where to read next
 
 | Need | File |
@@ -104,8 +119,7 @@ instances' `resourcepacks/` folders.
   `tools/normalize_music.py` (two-pass ffmpeg `loudnorm`, linear gain when the peak allows it, re-encoded as Ogg
   Vorbis q6, 48 kHz). Before normalising, the v1 tracks spread over 32 dB (−38.5 to −6.8 LUFS, many battle tracks
   clipping above 0 dBTP). Normalise every new track the same way before adding it, or volumes drift apart again.
-- **ffmpeg** is not on the PATH here: the scripts use the one bundled by the `imageio-ffmpeg` Python package
-  (`pip install imageio-ffmpeg`).
+- The audio scripts use the ffmpeg bundled by the `imageio-ffmpeg` Python package.
 - Player choices (unticked tracks, favourites, "only my favourites") are in `config/cobblemon_battle_showtime-music.json`.
   A folder with every track unticked plays silence on purpose (Cobblemon's and Minecraft's music stay off).
 

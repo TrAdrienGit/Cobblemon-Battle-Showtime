@@ -54,3 +54,8 @@ replay_pid*
 !/art/camera/camera.gif
 !/art/camera/camera_400px.gif
 !/art/set_pieces/*.gif
+
+# Secrets: never committed (only the empty .env.template is).
+.env
+.env.*
+!.env.template
