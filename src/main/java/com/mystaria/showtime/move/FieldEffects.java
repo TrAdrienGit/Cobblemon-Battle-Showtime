@@ -454,7 +454,9 @@ public final class FieldEffects {
 					double h = (i * 0.37 % 1) * 4;
 					double angle = i * 0.8;
 					double sweep = (t * 0.08 + i * 0.13) % 2 - 1;
-					Vec3 at = ground.add(Math.cos(angle) * radius * sweep, h, Math.sin(angle) * radius * 0.5);
+					// Every grain travels head first along the one wind (+x, slightly +z), the trail behind it. Moving
+					// along cos(angle) sent half of them backwards, into their own trail (2026-12-03).
+					Vec3 at = ground.add(radius * sweep, h, Math.sin(angle) * radius * 0.8 + radius * sweep * 0.19);
 					Draw.streak(glow, m, at, at.add(-1.6, 0.1, -0.3), camera, 0.06f, 0xD8B070, 110);
 				}
 				Draw.halo(glow, m, ground.add(0, 1.5, 0), camera, 0, radius * 1.2f, 0xC89850, 35);
