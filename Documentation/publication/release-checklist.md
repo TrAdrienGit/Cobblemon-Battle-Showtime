@@ -143,6 +143,28 @@ Stadiums built of Minecraft's own blocks, shader-friendly.
 Requires Fabric API and Cobblemon 1.8.1+. Optional: Player Animation Library, Mod Menu, Iris.
 ```
 
+### Changelog 1.7.95
+
+Released 2026-12-07 at the version the local builds had reached, with no feature bump (Gwen's choice): release
+`v1.7.95` with `build/libs/cobblemon-battle-showtime-1.7.95.jar` and the template zip. Phantasmon 0.2.0 needs 1.7.39+.
+
+```
+Ambiance transitions, signature moves and the Mega, Z-Move and Tera set pieces.
+
+- Ambiance transitions: a scene plays between two ambiances (wide camera, shakes, particle
+  fronts, a sheet spreading over the water), and to or from no ambiance
+- Battles seen from afar dress the real blocks around them instead of building a stadium,
+  follow an imposed field ambiance, and keep their props
+- Mega Evolution, Z-Moves and Terastallization are staged in the world as set pieces
+- Signature motifs for the 150 most played moves (by National Dex usage), Shadow Ball and
+  Close Combat redrawn; sandstorm streaks blow along the wind
+- Doubles battles are framed so the battle panel stays clear of their tiles
+- The menu key is unbound by default: open the menu from Mod Menu, or bind a key in Controls
+- For mod developers: a hook to theme the battle panel and an effect speed API
+
+Requires Fabric API and Cobblemon 1.8.1+. Optional: Player Animation Library, Mod Menu, Iris.
+```
+
 ## Gallery to prepare
 
 Short GIFs or MP4s (Modrinth takes images and GIFs; CurseForge takes images, and videos through a YouTube link):
