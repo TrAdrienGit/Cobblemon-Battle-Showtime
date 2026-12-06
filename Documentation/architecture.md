@@ -6,7 +6,7 @@ All under `com.mystaria.showtime`.
 
 | Package | Role |
 |---|---|
-| (root) | `CobblemonBattleShowtime`: client entrypoint; registers the key (N), tick, render passes, screen buttons, emotes. `ShowtimeRenderTypes`: render types drawn with depth and without culling. |
+| (root) | `CobblemonBattleShowtime`: client entrypoint; registers the menu key (unbound by default), tick, render passes, screen buttons, emotes. `ShowtimeRenderTypes`: render types drawn with depth and without culling. |
 | `api` | Public surface for other mods: `ShowtimeHooks`, `BattleStage`, `BattleButton`, `Transformation`. See api.md. |
 | `battle` | The show around the battle: `BattleCameraDirector` (camera during the battle), `BattleCinematic` (launch shots, intro timing), `BattleIntroScreen` (the drawn intros), `BattleShowtime` + `ShowtimeOverlay` (Mega, Primal, Z-Power, Tera set pieces), `BattleScreenButtons` (the panel on the battle screen). |
 | `classic` | Classic Cobblemon battles: `ClassicBattles` (detects and stages them), `ClassicStage` (a `BattleStage` built from the client battle), `ClassicEmotes` (trainer moments from battle messages), `BallSignals` (throw / recall / knock-out from the Poké Ball beam). |
@@ -16,7 +16,7 @@ All under `com.mystaria.showtime`.
 | `emote` | `TrainerEmotes` (the moments queue per trainer, facing), `EmotePlayer` + `PlayerAnimatorEmotes` (the optional Player Animation Library backend). |
 | `audio` | `BattleMusic` (tracks from resource packs, per moment), `MusicSettings` (unticked tracks). |
 | `config` | `ShowtimeConfig` (settings file), `LegacySettings` (migration from older files). |
-| `gui` | `ShowtimeMenuScreen` (the N menu), `MenuPreview` (live preview camera), `MusicScreen`, `ShowtimeModMenu`. |
+| `gui` | `ShowtimeMenuScreen` (the menu), `MenuPreview` (live preview camera), `MusicScreen`, `ShowtimeModMenu`. |
 | `mixin` | All mixins, listed below. |
 
 ## The battle flow (classic battle)

@@ -9,7 +9,7 @@ features.md.
    National Dex usage (`move-usage.csv`), filmed before and after with the capture tool: 151 done so far, the list in
    [move-redraws.md](move-redraws.md). Each gets a hand-tuned spec in `tools/moves.py`, with a signature motif
    (`move/Signatures*`) for the ones that deserve their own drawing.
-2. **Move preview in the menu.** A "Moves" section in the N menu that plays any move on the preview, replacing the
+2. **Move preview in the menu.** A "Moves" section in the menu that plays any move on the preview, replacing the
    removed `/showtime preview move` (its code was deleted on 2026-11-10: `MoveEffects.create` and a fixed target
    point ahead of the player are enough to rebuild it).
 3. **Release on Modrinth and CurseForge.** Everything is ready in `Documentation/publication/`; gallery to record.

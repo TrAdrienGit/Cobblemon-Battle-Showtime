@@ -64,7 +64,7 @@ Mega, Z and Tera set pieces play when the server allows these mechanics (base Co
 
 ## How to use it
 
-Press **N** (rebind it in Options → Controls) to open the Showtime menu: trainer animation profile, ambiance, music
+Open the Showtime menu from Mod Menu, or bind its key in Options → Controls (unbound by default): trainer animation profile, ambiance, music
 and settings, with a live preview in your own world.
 
 In battle, the panel at the top right of the battle screen gives you:

@@ -55,8 +55,8 @@ Two kinds of battle feed it:
 ## Hard rules
 
 1. **Client only.** No server code, no packets of our own, no commands. Everything is read from what Cobblemon sends.
-2. **One key, one menu.** Every setting goes in the menu opened by **N** (`gui/ShowtimeMenuScreen`), also reachable
-   from Mod Menu. Never add a chat command.
+2. **One key, one menu.** Every setting goes in the menu (`gui/ShowtimeMenuScreen`), opened by its key (unbound by
+   default since 2026-12-06) or from Mod Menu. Never add a chat command.
 3. **The public API is a contract.** Dependent mods may only use the `api` package and the public static methods of
    `BattleCinematic`, `BattleCameraDirector` and `BattleShowtime`. Changing them breaks those mods: keep them
    backward compatible, or bump the major version.

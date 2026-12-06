@@ -86,8 +86,8 @@ waits for the show: battles keep their usual pace.
 
 ## How to use
 
-- **N** opens the Showtime menu: settings, trainer animations, ambiance, music and intros, with a live preview. The key
-  can be changed in Options → Controls. With Mod Menu, the menu also opens from the mod list.
+- The Showtime menu: settings, trainer animations, ambiance, music and intros, with a live preview. Its key is not
+  bound by default: bind "Cobblemon Battle Showtime menu" in Options → Controls, or open the menu from Mod Menu's mod list.
 - In battle, the panel at the top right holds the music controls and the camera switch.
 - Each kind of battle (player vs player, NPC trainer) has its own settings: camera, intro, music, Poké Ball effects.
 - Showtime tells you in the chat when a new version is out (can be switched off in the settings, see below).
@@ -97,7 +97,7 @@ waits for the show: battles keep their usual pace.
 Showtime connects to one place only, on its own: at game launch it asks Modrinth's public API
 (`api.modrinth.com`) whether a newer version of Showtime exists. The request carries the installed version of
 Showtime in its User-Agent and, like any connection, your IP address; it sends no username, no account data and nothing
-about your game. Turn it off in the menu (**N** → Settings → "Check for updates at launch"): then Showtime makes no
+about your game. Turn it off in the menu (Settings → "Check for updates at launch"): then Showtime makes no
 connection at all. Everything else it does is local: it only reads what the server you joined already sends you.
 
 ## Dependencies

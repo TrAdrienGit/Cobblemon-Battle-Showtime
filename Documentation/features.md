@@ -269,7 +269,7 @@ remove it from roadmap.md.
 
 ## Menu and settings (`gui/`, `config/`)
 
-- One key (N, rebindable), also opened from Mod Menu; no commands.
+- One key, unbound by default since 2026-12-06 (bind it in Options → Controls), and Mod Menu; no commands.
 - Sections: trainer animation profile, ambiance, music, settings; live preview in the real world (not during a
   battle).
 - Lists scroll with the mouse wheel and a draggable scrollbar (click on its track to jump).

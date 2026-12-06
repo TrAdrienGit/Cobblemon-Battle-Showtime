@@ -80,7 +80,7 @@ First public release.
 - Your own battle music through a resource pack: in-battle controls, generation filters,
   favourites, enable / disable all
 - Ambiances settle on the floor of the battle, even on uneven ground
-- One menu (N), no commands; a chat notice when a new version is out
+- One menu (from Mod Menu, or a key you bind), no commands; a chat notice when a new version is out
 ```
 
 ### Changelog 1.6.0
@@ -153,7 +153,7 @@ Short GIFs or MP4s (Modrinth takes images and GIFs; CurseForge takes images, and
 4. Two or three intros (one retro revisit, one Battle Revolution, the Scarlet/Violet showdown).
 5. Two or three ambiances (disco, cosmos, spectral).
 6. Field effects: weather plus Light Screen or Spikes.
-7. The N menu with the trainer preview.
+7. The menu with the trainer preview.
 8. The battle screen with the music panel.
 
 Record in 1920×1080 if you can, without other mods' overlays, and with the HUD hidden (F1) for the field shots.
@@ -162,7 +162,7 @@ Record in 1920×1080 if you can, without other mods' overlays, and with the HUD 
 
 - [ ] `./gradlew build` with JDK 25, then a final check of the jar in a **clean instance**: Fabric API + Cobblemon +
       Showtime only, **no resource pack** (not the test instances' CCC, Academy or music packs). It must launch, stage a
-      battle (camera, a move, an intro in player vs player) and open the N menu without Player Animation Library,
+      battle (camera, a move, an intro in player vs player) and open the menu without Player Animation Library,
       Mod Menu, Battle Extras or Phantasmon. Then add Player Animation Library alone: the trainers animate.
 - [ ] Publish a GitHub release `v1.1.0` with the jar, and the empty music pack template as a zip.
 - [ ] Modrinth: create the project, then upload the version. It is reviewed before going public, usually within a few

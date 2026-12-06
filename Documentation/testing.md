@@ -72,7 +72,7 @@ Run the lines your change touches; before a release, run all.
 7. Set pieces on a server that allows them: Mega, Z, Tera (glow kept after a switch).
 8. Ambiance: pick one in the menu, battle, check its moments; walk near a battle seen from afar.
 9. Music: a pack track per moment, list, next, volume; without a pack, Cobblemon's music stays.
-10. Menu: opens with N and from Mod Menu, preview works outside a battle, settings survive a restart.
+10. Menu: its key is unbound in a fresh instance; opens from Mod Menu and with the key once bound, preview works outside a battle, settings survive a restart.
 11. With shaders (Iris) and without: no crash, ambiances correct.
 12. Disconnect mid-battle and join again: nothing from the old battle remains.
 13. Logs: no repeated error from Showtime during a battle.

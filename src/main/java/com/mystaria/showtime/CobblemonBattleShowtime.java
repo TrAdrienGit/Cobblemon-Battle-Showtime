@@ -20,11 +20,12 @@ import com.mystaria.showtime.classic.ClassicBattles;
 public class CobblemonBattleShowtime implements ClientModInitializer {
 
 	/**
-	 * Showtime's only key (N, 2026-10-30: the modpack has keys enough): its menu — the trainer's animation
-	 * profile, the music (Phantasmon's own music menu when it is installed) and the settings.
+	 * Showtime's only key: its menu — the trainer's animation profile, the music (Phantasmon's own music menu when it
+	 * is installed) and the settings. Unbound by default since 2026-12-06 (modpacks have keys enough): the player binds
+	 * it in Options → Controls, or opens the menu from Mod Menu.
 	 */
 	private static final net.minecraft.client.KeyMapping MENU_KEY = new net.minecraft.client.KeyMapping(
-			"key.cobblemon_battle_showtime.menu", org.lwjgl.glfw.GLFW.GLFW_KEY_N, "key.categories.cobblemon_battle_showtime");
+			"key.cobblemon_battle_showtime.menu", com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(), "key.categories.cobblemon_battle_showtime");
 
 	/** Move steps owed to the effects' speed (API 1.8), carried from one tick to the next. */
 	private static float moveSteps;
