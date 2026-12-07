@@ -14,10 +14,40 @@ public final class HomeSpot {
 
 	/** The safe zone round each trainer, before the Pokémon's own radius is added. */
 	public static final double SAFE_RADIUS = 2.0;
+	/**
+	 * Where Cobblemon sends a Pokémon out is kept even inside its trainer's safe zone, unless the trainer stands this
+	 * close to its body: a big Pokémon sent out near its trainer slid away at once, which looked wrong (2026-12-07).
+	 */
+	public static final double TOUCH = 0.5;
 	/** A Pokémon whose floor is farther than this under it was sent out in the air (a flyer): its height is kept. */
 	public static final double AIRBORNE = 0.75;
 
 	private HomeSpot() {
+	}
+
+	/**
+	 * The home spot of a Pokémon sent out where Cobblemon put it: kept when only the safe zones are against it and no
+	 * trainer touches its body; else as {@link #settle}.
+	 */
+	public static Vec3 settleSentOut(Vec3 sentOut, boolean localSide, double radius, FieldGrid grid, List<Vec3> trainers) {
+		if (!touchesTrainer(sentOut, radius, trainers) && usable(sentOut, localSide, radius, grid, List.of())) {
+			FieldGrid.Cell under = grid.cellAt(sentOut);
+			boolean airborne = under == null || Double.isNaN(under.floor()) || sentOut.y - under.floor() > AIRBORNE;
+			if (airborne || under.walkable(sentOut.y)) {
+				return sentOut;
+			}
+		}
+		return settle(sentOut, localSide, radius, grid, trainers);
+	}
+
+	/** Whether a trainer stands against or inside the body of a Pokémon at {@code spot}. */
+	public static boolean touchesTrainer(Vec3 spot, double radius, List<Vec3> trainers) {
+		for (Vec3 trainer : trainers) {
+			if (trainer != null && Math.hypot(spot.x - trainer.x, spot.z - trainer.z) < radius + TOUCH) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

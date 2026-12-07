@@ -1,6 +1,6 @@
 # Anime-style movement: plan
 
-Status: **step 2 done and checked in game** (2026-12-07): the dash, the walk pose and the facing look right; the stagger is too faint to be seen, and whether the attacker stays in contact after the hit is being settled. Steps 0 and 1 done and checked in game. Step 0 (done): `move.anime.ShownPosition` is read
+Status: **step 2 done and checked in game** (2026-12-07): the dash, the walk pose and the facing look right. Close quarters, backing off (§8), the stronger knock-back and the sent-out spot kept near the trainer checked in game the same day. Steps 0 and 1 done and checked in game. Step 0 (done): `move.anime.ShownPosition` is read
 by every effect, camera shot and ambiance aiming at a Pokémon, the render mixin draws the model there, and each staged
 battle has its own `BattleMovement`; trainers, the field frame (`BattleStage.sidePosition`) and the hall reflections
 keep the entity's own position. Step 1: `battle.BattleField` (the frame, shared by v1, v2 and the movement),
@@ -11,8 +11,10 @@ active), which is its send-out spot. First in-game check (2026-12-07): the field
 home, 8 across at least), a home moved away from a trainer goes in front of them, a home is chosen again only when a
 trainer stands on it or frees the sent-out spot (not at every step of a walking trainer), and the glide goes round the
 trainers' safe zones by their tangents instead of through them. Step 2: a physical move plays `Step.Dash` (to a contact spot in front of
-the target, a little to one side chosen by the move's name, hit held on Cobblemon's impact cue, then home; without a
-cue, home after 25 ticks at contact) instead of `MoveLunge`'s lunge; the target plays `Step.Stagger` (0.7 back, home).
+the target, a little to one side chosen by the move's name, hit held on Cobblemon's impact cue; without a cue, ended
+after 25 ticks at contact) instead of `MoveLunge`'s lunge, and the attacker stays there, engaged (`ActorMotion`'s rest
+spot); the target plays `Step.Stagger` (1.5 back with a jolt, shoved faster than a glide, then back to its rest spot);
+`Step.BackOff` takes an engaged Pokémon to a launch distance (§8).
 While gliding, `PokemonEntityPoseMixin` gives the model its walk, fly or swim pose; `Facing` turns it toward its
 opponent, or toward its way home, at most 45° a tick. The shadow and labels follow the render offset;
 `EntityRendererShownLightMixin` lights the model where it is shown and `EntityRendererCinematicMixin` keeps a moved
@@ -34,7 +36,7 @@ no range, no collision that changes anything.
 
 | Question | Decision |
 |---|---|
-| Where a Pokémon rests | **Its home spot**: where it was sent out (usually in front of its trainer), recorded at the send-out, corrected by Showtime only when it is unusable (too close to or too far from its opponent, in the other half, in a block). See §5. |
+| Where a Pokémon rests | **Where the fight left it** (2026-12-07): in contact after a physical move, at a launch distance after backing off. Its home spot is where it starts and where faults send it. **Home spot**: where it was sent out (usually in front of its trainer), recorded at the send-out, corrected by Showtime only when it is unusable (too close to or too far from its opponent, in the other half, in a block). See §5. |
 | Pace | **Fast, anime-like**: dashes, leaps, quick recoils, timed on the move's cues (start, travel, impact). The server doesn't wait for Showtime, so every movement fits in the time the move already has. |
 | First version | **Singles only.** Doubles keep today's behaviour until a later step. |
 | How players get it | **A new battle camera, V3 ("anime")**, the **default** from its release (it becomes "latest"): every player who never picked a camera gets it, movement included. Movement exists only with V3; V1 and V2 stay as they are and can still be chosen. |
@@ -190,14 +192,26 @@ A special move across layers only turns and aims: no climb or dive is needed.
 
 | Kind | Before | On impact | After |
 |---|---|---|---|
-| Physical, contact | dash to contact distance, slight side offset | the hit (move effect), the target staggers back | both drift back toward home |
+| Physical, contact | dash to contact distance, slight side offset (already in contact: strikes there) | the hit (move effect), the target is knocked back 1.5 blocks with a jolt, then returns | the attacker stays in contact, engaged |
 | Physical, no contact (Earthquake, Rock Slide) | short step forward, or a leap for falling moves | target staggers | settle |
-| Special | back off if closer than a launch distance, plant | target staggers or holds | settle |
+| Special | an engaged Pokémon (either side's) backs off to a launch distance, still facing its opponent, and rests there | target staggers or holds | settle |
 | Protection (Protect, Detect, King's Shield...) | back home first, then holds | the hit is blocked in front of it | holds home |
 | Status on self | from home, a hop (as `MoveLunge`) | — | — |
 | Status on the opponent | a step forward | — | settle |
 | Missed / failed / protected | same approach, the hit goes past or is blocked: no forced dodge | — | settle |
 | Knock-out | — | the fall, where it stands (a flyer falls to the ground) | stays there until recalled |
+
+Close quarters (2026-12-07): fighters stay at close range and ranged Pokémon keep their distance, decided by the move
+used, not by the species. A non-physical move makes its user back off first when it is engaged or in close quarters (it was come at),
+and an engaged opponent backs off too: quickly, to 0.75 × the gap between the homes from its opponent, 4 blocks at
+least, checked like a home spot. When its opponent falls or is recalled, an engaged Pokémon waits a moment (the fall),
+then walks home at a calm pace; after 6 s with no move in the battle it walks back to a launch distance. Its home spot
+is only for faults, knock-outs and trainers walking onto spots. While one side has no Pokémon out (a knock-out, a
+switch), the other keeps its place: dropping it had snapped it back to its entity like a teleport.
+
+Sent-out spot (2026-12-07): where Cobblemon sends a Pokémon out is kept even inside its trainer's safe zone, unless the
+trainer touches its body (`HomeSpot.settleSentOut`); a big Pokémon slid away at once otherwise. A model inside a zone
+heading away from its centre goes straight out.
 
 Moves that need their own rule (each is a line in the choreography table, data-driven like the move specs):
 

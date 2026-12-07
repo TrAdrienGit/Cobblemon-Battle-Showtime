@@ -4,7 +4,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * One choreography an actor is playing (anime-movement-plan.md §8): it commands the actor's {@link ActorMotion} tick by
- * tick and ends by sending it home. A new one cuts the one playing (the server never waits: plan §4.3). Pure logic.
+ * tick and ends by leaving it at a rest spot. A new one cuts the one playing (the server never waits: plan §4.3). Pure
+ * logic.
  */
 public abstract class Step {
 
@@ -21,12 +22,30 @@ public abstract class Step {
 	protected void hit() {
 	}
 
-	/** The physical dash: to contact with the target, the hit, a short hold, back home. */
+	/** Whether the model keeps facing its opponent while it moves (a step back, a knock-back), never its way. */
+	protected boolean facesOpponent() {
+		return false;
+	}
+
+	/** Whether it is drawn walking (or flying) while it moves: not when it is knocked back. */
+	protected boolean walks() {
+		return true;
+	}
+
+	/** Whether it ended in contact with its opponent, and stays there. */
+	protected boolean engaged() {
+		return false;
+	}
+
+	/**
+	 * The physical dash: to contact with the target, the hit, and it stays there, engaged (a fighter stays at close
+	 * quarters, 2026-12-07). Too long on the way (a blocked or far path): back to its rest spot.
+	 */
 	public static final class Dash extends Step {
 
 		/** At most this long to reach the target (a far or blocked way): then back home. */
 		static final int APPROACH_LIMIT = 30;
-		/** At contact, how long the hit is waited for before going home without it (a move with no impact cue). */
+		/** At contact, how long the hit is waited for before ending without it (a move with no impact cue). */
 		static final int CONTACT_WAIT = 25;
 		/** After the hit, held in contact this long. */
 		static final int HIT_HOLD = 6;
@@ -37,6 +56,7 @@ public abstract class Step {
 		private Phase phase = Phase.APPROACH;
 		private int phaseAge;
 		private boolean struck;
+		private boolean reached;
 
 		public Dash(Vec3 contact) {
 			this.contact = contact;
@@ -59,6 +79,7 @@ public abstract class Step {
 			switch (phase) {
 				case APPROACH -> {
 					if (motion.shown().equals(contact)) {
+						reached = true;
 						to(struck ? Phase.HOLD : Phase.CONTACT);
 					} else if (phaseAge > APPROACH_LIMIT) {
 						to(Phase.DONE);
@@ -80,10 +101,19 @@ public abstract class Step {
 				}
 			}
 			if (phase == Phase.DONE) {
-				motion.command(motion.home());
+				if (reached) {
+					motion.restAt(contact);
+				} else {
+					motion.backToRest();
+				}
 				return false;
 			}
 			return true;
+		}
+
+		@Override
+		protected boolean engaged() {
+			return reached;
 		}
 
 		private void to(Phase next) {
@@ -96,15 +126,22 @@ public abstract class Step {
 		}
 	}
 
-	/** The target of a hit: knocked back a little, then home. */
+	/**
+	 * The target of a hit: knocked back, clearly and fast, with a little jolt up, then back to its rest spot (into
+	 * contact again when it was engaged). 0.7 blocks could not be seen in game (2026-12-07).
+	 */
 	public static final class Stagger extends Step {
 
 		/** How far a hit pushes the target back. */
-		public static final double DISTANCE = 0.7;
-		/** Pushed for at most this long before heading home. */
-		static final int OUT_TICKS = 8;
+		public static final double DISTANCE = 1.5;
+		/** The jolt: how high it goes on the way out. */
+		public static final double HOP = 0.35;
+		/** The way out (up), then the landing, each for at most this long. */
+		static final int OUT_TICKS = 4;
+		static final int LAND_TICKS = 4;
 
 		private final Vec3 spot;
+		private boolean landing;
 
 		public Stagger(Vec3 spot) {
 			this.spot = spot;
@@ -112,16 +149,94 @@ public abstract class Step {
 
 		@Override
 		protected void start(ActorMotion motion) {
-			motion.command(spot);
+			motion.shove(spot.add(0, HOP, 0));
 		}
 
 		@Override
 		protected boolean tick(ActorMotion motion) {
 			age++;
-			if (motion.shown().equals(spot) || age >= OUT_TICKS) {
-				motion.command(motion.home());
+			if (!landing) {
+				if (motion.shown().equals(motion.goal()) || age >= OUT_TICKS) {
+					landing = true;
+					motion.shove(spot);
+				}
+				return true;
+			}
+			if (motion.shown().equals(spot) || age >= OUT_TICKS + LAND_TICKS) {
+				motion.backToRest();
 				return false;
 			}
+			return true;
+		}
+
+		@Override
+		protected boolean facesOpponent() {
+			return true;
+		}
+
+		@Override
+		protected boolean walks() {
+			return false;
+		}
+	}
+
+	/**
+	 * Leaving close quarters: steps back, still facing its opponent, to a launch distance, and rests there (not
+	 * necessarily its home spot, which is only for faults). Quick before a move at range; a calm walk, after a pause,
+	 * when its opponent has fallen or nothing happens.
+	 */
+	public static final class BackOff extends Step {
+
+		/** At most this long on the way, after the pause. */
+		static final int LIMIT = 30;
+		static final int WALK_LIMIT = 100;
+
+		private final Vec3 spot;
+		private final boolean walk;
+		private final int pause;
+
+		public BackOff(Vec3 spot) {
+			this(spot, false, 0);
+		}
+
+		public BackOff(Vec3 spot, boolean walk, int pause) {
+			this.spot = spot;
+			this.walk = walk;
+			this.pause = pause;
+		}
+
+		@Override
+		protected void start(ActorMotion motion) {
+			if (pause <= 0) {
+				go(motion);
+			}
+		}
+
+		private void go(ActorMotion motion) {
+			if (walk) {
+				motion.walkTo(spot);
+			} else {
+				motion.restAt(spot);
+			}
+		}
+
+		@Override
+		protected boolean tick(ActorMotion motion) {
+			age++;
+			if (age <= pause) {
+				if (age == pause) {
+					go(motion);
+				} else {
+					// Holding still: the watchdog must not count the pause as idle time away from its rest.
+					motion.command(motion.shown());
+				}
+				return true;
+			}
+			return !motion.shown().equals(spot) && age < pause + (walk ? WALK_LIMIT : LIMIT);
+		}
+
+		@Override
+		protected boolean facesOpponent() {
 			return true;
 		}
 	}
@@ -136,6 +251,15 @@ public abstract class Step {
 	/** The spot a hit pushes the target to: straight away from its attacker. */
 	public static Vec3 staggerSpot(Vec3 target, Vec3 attacker) {
 		return target.add(flatDirection(target.subtract(attacker)).scale(Stagger.DISTANCE));
+	}
+
+	/**
+	 * Where a Pokémon backs off to: straight away from its opponent, at {@code distance} from it, at its own height.
+	 * The choreographer then checks the spot against the field (its own half, no water, no trainer).
+	 */
+	public static Vec3 backOffSpot(Vec3 self, Vec3 opponent, double distance) {
+		Vec3 dir = flatDirection(self.subtract(opponent));
+		return new Vec3(opponent.x + dir.x * distance, self.y, opponent.z + dir.z * distance);
 	}
 
 	/** Space left between two bodies in contact. */

@@ -133,4 +133,58 @@ class ActorMotionTest {
 		motion.moveHome(new Vec3(1, 64, 1));
 		assertEquals(target, motion.goal());
 	}
+
+	@Test
+	void leftAwayFromWhereItRestsItGoesBackThereNotHome() {
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 rest = new Vec3(5, 64, 0);
+		motion.restAt(rest);
+		motion.command(new Vec3(5, 64, 3));
+		boolean called = false;
+		for (int i = 0; i <= ActorMotion.IDLE_LIMIT + 1 && !called; i++) {
+			called = motion.tick();
+		}
+		assertTrue(called);
+		assertEquals(rest, motion.goal());
+	}
+
+	@Test
+	void aFaultSendsItHomeAndForgetsWhereItRested() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.restAt(new Vec3(5, 64, 0));
+		motion.force(new Vec3(60, 64, 0));
+		assertTrue(motion.tick());
+		assertEquals(HOME, motion.goal());
+		assertEquals(HOME, motion.rest());
+	}
+
+	@Test
+	void aShoveIsFasterThanAGlide() {
+		ActorMotion glide = new ActorMotion(HOME);
+		ActorMotion shove = new ActorMotion(HOME);
+		Vec3 spot = new Vec3(1.5, 64, 0);
+		glide.command(spot);
+		shove.shove(spot);
+		glide.tick();
+		shove.tick();
+		assertTrue(shove.shown().x > glide.shown().x);
+	}
+
+	@Test
+	void aNewHomeIsNotFollowedWhileRestingElsewhere() {
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 rest = new Vec3(5, 64, 0);
+		motion.restAt(rest);
+		motion.moveHome(new Vec3(1, 64, 1));
+		assertEquals(rest, motion.rest());
+		assertEquals(rest, motion.goal());
+	}
+
+	@Test
+	void aModelInsideAZoneHeadingAwayGoesStraight() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.avoid(java.util.List.of(new Vec3(-1, 64, 0)), 2.5);
+		Vec3 goal = new Vec3(6, 64, 0);
+		assertEquals(goal, motion.detour(HOME, goal));
+	}
 }

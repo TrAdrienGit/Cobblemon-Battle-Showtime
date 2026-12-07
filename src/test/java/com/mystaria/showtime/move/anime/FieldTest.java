@@ -154,4 +154,21 @@ class FieldTest {
 			assertEquals(first, HomeSpot.settle(LOCAL, true, 0.5, grid(ground), TRAINERS));
 		}
 	}
+
+	@Test
+	void aBigPokemonSentOutNearItsTrainerStaysWhereItCameOut() {
+		FieldGrid grid = grid(new FakeGround());
+		// 2.5 blocks from its trainer: inside the safe zone of a 1-block-radius body, but the trainer doesn't touch it.
+		Vec3 sentOut = new Vec3(-1.0, 64, 0.5);
+		assertFalse(HomeSpot.clearOfTrainers(sentOut, 1.0, TRAINERS));
+		assertSame(sentOut, HomeSpot.settleSentOut(sentOut, true, 1.0, grid, TRAINERS));
+	}
+
+	@Test
+	void aSentOutSpotTheTrainerTouchesStillMoves() {
+		FieldGrid grid = grid(new FakeGround());
+		Vec3 sentOut = new Vec3(-2.8, 64, 0.5);
+		assertTrue(HomeSpot.touchesTrainer(sentOut, 1.0, TRAINERS));
+		assertFalse(HomeSpot.settleSentOut(sentOut, true, 1.0, grid, TRAINERS).equals(sentOut));
+	}
 }

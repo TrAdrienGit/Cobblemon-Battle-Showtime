@@ -66,7 +66,10 @@ class ChoreographyTest {
 		}
 		assertTrue(reached[0], "reached contact");
 		assertTrue(ended > 0 && ended < 40, "ended at " + ended);
-		assertEquals(HOME, motion.goal());
+		// It stays in contact, and rests there.
+		assertEquals(contact, motion.goal());
+		assertEquals(contact, motion.rest());
+		assertTrue(dash.engaged());
 	}
 
 	@Test
@@ -79,13 +82,49 @@ class ChoreographyTest {
 	}
 
 	@Test
-	void withNoHitTheDashStillComesHome() {
+	void withNoHitTheDashStillEndsInContact() {
 		ActorMotion motion = new ActorMotion(HOME);
-		Step.Dash dash = new Step.Dash(Step.contactSpot(HOME, TARGET, 0.5, 0.5, 0));
+		Vec3 contact = Step.contactSpot(HOME, TARGET, 0.5, 0.5, 0);
+		Step.Dash dash = new Step.Dash(contact);
 		int ended = run(dash, motion, 100, null);
 		assertTrue(ended > Step.Dash.CONTACT_WAIT && ended <= Step.Dash.APPROACH_LIMIT + Step.Dash.CONTACT_WAIT + 2,
 				"ended at " + ended);
+		assertEquals(contact, motion.rest());
+	}
+
+	@Test
+	void aDashThatNeverArrivesGoesBackToWhereItRested() {
+		ActorMotion motion = new ActorMotion(HOME);
+		// Too far for the approach budget (but not a fault): it gives up and goes back.
+		Step.Dash dash = new Step.Dash(new Vec3(0, 64, 23));
+		int ended = run(dash, motion, 100, null);
+		assertTrue(ended > Step.Dash.APPROACH_LIMIT, "ended at " + ended);
+		assertFalse(dash.engaged());
 		assertEquals(HOME, motion.goal());
+	}
+
+	@Test
+	void anEngagedPokemonLeftAloneStaysInContact() {
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 contact = Step.contactSpot(HOME, TARGET, 0.5, 0.5, 0);
+		run(new Step.Dash(contact), motion, 80, null);
+		for (int i = 0; i < ActorMotion.IDLE_LIMIT * 3; i++) {
+			motion.tick();
+		}
+		assertEquals(contact, motion.shown());
+	}
+
+	@Test
+	void backingOffGoesToALaunchDistanceAndRestsThere() {
+		Vec3 spot = Step.backOffSpot(new Vec3(6, 64, 1), TARGET, 7);
+		assertEquals(7, Math.hypot(spot.x - TARGET.x, spot.z - TARGET.z), 1.0E-9);
+		assertTrue(spot.x < 6, "away from the opponent: " + spot);
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.force(new Vec3(6, 64, 1));
+		int ended = run(new Step.BackOff(spot), motion, 60, null);
+		assertTrue(ended > 0 && ended <= Step.BackOff.LIMIT, "ended at " + ended);
+		assertEquals(spot, motion.rest());
+		assertTrue(new Step.BackOff(spot).facesOpponent());
 	}
 
 	@Test
@@ -95,13 +134,30 @@ class ChoreographyTest {
 	}
 
 	@Test
-	void aStaggerPushesAwayFromTheAttackerThenGoesHome() {
+	void aStaggerKnocksBackFastWithAJoltThenGoesBackToWhereItRested() {
 		Vec3 spot = Step.staggerSpot(TARGET, HOME);
 		assertEquals(TARGET.x + Step.Stagger.DISTANCE, spot.x, 1.0E-9);
 		ActorMotion motion = new ActorMotion(TARGET);
-		int ended = run(new Step.Stagger(spot), motion, 40, null);
-		assertTrue(ended > 0 && ended <= Step.Stagger.OUT_TICKS, "ended at " + ended);
+		Step.Stagger stagger = new Step.Stagger(spot);
+		stagger.start(motion);
+		double highest = motion.shown().y;
+		double farthest = 0;
+		int ended = -1;
+		for (int i = 1; i <= 40 && ended < 0; i++) {
+			boolean going = stagger.tick(motion);
+			motion.tick();
+			highest = Math.max(highest, motion.shown().y);
+			farthest = Math.max(farthest, motion.shown().x - TARGET.x);
+			if (!going) {
+				ended = i;
+			}
+		}
+		assertTrue(ended > 0 && ended <= Step.Stagger.OUT_TICKS + Step.Stagger.LAND_TICKS, "ended at " + ended);
+		assertTrue(farthest > 1.2, "knocked " + farthest);
+		assertTrue(highest > TARGET.y + 0.15, "jolt " + highest);
 		assertEquals(TARGET, motion.goal());
+		assertFalse(stagger.walks());
+		assertTrue(stagger.facesOpponent());
 	}
 
 	@Test
@@ -133,5 +189,26 @@ class ChoreographyTest {
 		assertEquals(-45f, Facing.turn(0f, 190f, Facing.TURN_SPEED), 1.0E-4);
 		assertEquals(10f, Facing.turn(0f, 10f, Facing.TURN_SPEED), 1.0E-4);
 		assertEquals(175f, Facing.lerp(170f, -180f, 0.5f), 1.0E-4);
+	}
+
+	@Test
+	void aWalkAwayWaitsThenWalksSlowerThanAGlide() {
+		Vec3 spot = new Vec3(6, 64, 0);
+		ActorMotion walker = new ActorMotion(HOME);
+		Step.BackOff walk = new Step.BackOff(spot, true, 10);
+		int walked = run(walk, walker, 200, null);
+		ActorMotion glider = new ActorMotion(HOME);
+		int glided = run(new Step.BackOff(spot), glider, 200, null);
+		assertTrue(walked > glided + 20, "walked in " + walked + ", glided in " + glided);
+		assertEquals(spot, walker.rest());
+		// Nothing moved during the pause.
+		ActorMotion paused = new ActorMotion(HOME);
+		Step.BackOff late = new Step.BackOff(spot, true, 10);
+		late.start(paused);
+		for (int i = 0; i < 9; i++) {
+			late.tick(paused);
+			paused.tick();
+		}
+		assertEquals(HOME, paused.shown());
 	}
 }

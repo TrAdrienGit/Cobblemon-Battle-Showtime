@@ -3,25 +3,37 @@ package com.mystaria.showtime.move.anime;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where one Pokémon is shown and where it is heading, with the watchdog that sends it home (anime-movement-plan.md §5):
- * whatever goes wrong (a position that isn't a number, a spot absurdly far, nothing asked of it for a while), the model
- * glides back to its home spot. Pure logic, ticked by {@link Choreographer}.
+ * Where one Pokémon is shown, where it is heading and where it rests, with the watchdog (anime-movement-plan.md §5).
+ * Its rest spot is where it stays between moves: its home spot at first, then wherever the fight left it (in contact
+ * after a dash, at a launch distance after backing off). Left away from it with nothing asked, the model glides back
+ * there; a fault (a position that isn't a number, a spot absurdly far) sends it to its home spot. Pure logic, ticked by
+ * {@link Choreographer}.
  */
 public final class ActorMotion {
 
-	/** Farther than this from home, a spot is a fault. */
-	public static final double MAX_AWAY = 16;
-	/** Ticks away from home without a new command before the watchdog calls it back (3 s). */
+	/** Farther than this from home, a spot is a fault: beyond the opponent's home on any field (raised from 16 when the
+	 * Pokémon started staying in contact, 2026-12-07). */
+	public static final double MAX_AWAY = 24;
+	/** Ticks away from its rest spot without a new command before the watchdog calls it back (3 s). */
 	public static final int IDLE_LIMIT = 60;
 	/** Glide speed, in blocks a tick: a share of the distance left, kept between these. Fast, as in the anime. */
 	static final double SPEED_SHARE = 0.35;
 	static final double SPEED_MIN = 0.08;
 	static final double SPEED_MAX = 0.9;
+	/** A shove (a hit's knock-back): a bigger share, so it snaps away. */
+	static final double SHOVE_SHARE = 0.6;
+	/** A walk (back to its place after a knock-out, a calm spell): slow enough to be seen walking, not a jump. */
+	static final double WALK_SHARE = 0.12;
+	static final double WALK_MIN = 0.05;
+	static final double WALK_MAX = 0.2;
 	private static final double ARRIVED = 0.02;
 	/** How far outside a safe zone a detour passes. */
 	static final double DETOUR_MARGIN = 0.4;
 
 	private Vec3 home;
+	private Vec3 rest;
+	private boolean shoved;
+	private boolean walking;
 	private Vec3 shown;
 	private Vec3 goal;
 	private int idle;
@@ -32,6 +44,7 @@ public final class ActorMotion {
 
 	public ActorMotion(Vec3 home) {
 		this.home = home;
+		this.rest = home;
 		this.shown = home;
 		this.goal = home;
 	}
@@ -48,18 +61,44 @@ public final class ActorMotion {
 		return goal;
 	}
 
-	/** The home spot changed (the field moved): a Pokémon resting or heading home now heads to the new one. */
+	/** Where it stays between moves. */
+	public Vec3 rest() {
+		return rest;
+	}
+
+	/** The home spot changed (the field moved): a Pokémon resting at home or heading there now heads to the new one. */
 	public void moveHome(Vec3 spot) {
 		boolean homeward = goal.equals(home);
+		if (rest.equals(home)) {
+			rest = spot;
+		}
 		home = spot;
 		if (homeward) {
 			goal = spot;
 		}
 	}
 
+	/** Head for {@code spot} and stay there between moves. */
+	public void restAt(Vec3 spot) {
+		rest = spot;
+		command(spot);
+	}
+
+	/** Walk to {@code spot}, at a calm pace, and stay there between moves. */
+	public void walkTo(Vec3 spot) {
+		restAt(spot);
+		walking = true;
+	}
+
+	/** Head back to its rest spot. */
+	public void backToRest() {
+		command(rest);
+	}
+
 	/** Shown at home at once, with no glide: the Pokémon has just been sent out there. */
 	public void placeAt(Vec3 spot) {
 		home = spot;
+		rest = spot;
 		shown = spot;
 		goal = spot;
 		idle = 0;
@@ -69,6 +108,14 @@ public final class ActorMotion {
 	public void command(Vec3 spot) {
 		goal = spot;
 		idle = 0;
+		shoved = false;
+		walking = false;
+	}
+
+	/** Knocked toward {@code spot}: faster than a glide, as a hit throws it. */
+	public void shove(Vec3 spot) {
+		command(spot);
+		shoved = true;
 	}
 
 	/**
@@ -113,7 +160,8 @@ public final class ActorMotion {
 		if (left < ARRIVED) {
 			shown = aim;
 		} else {
-			double step = Math.min(left, Math.max(SPEED_MIN, Math.min(SPEED_MAX, left * SPEED_SHARE)));
+			double step = walking ? Math.min(left, Math.max(WALK_MIN, Math.min(WALK_MAX, left * WALK_SHARE)))
+					: Math.min(left, Math.max(SPEED_MIN, Math.min(SPEED_MAX, left * (shoved ? SHOVE_SHARE : SPEED_SHARE))));
 			shown = shown.add(way.scale(step / left));
 		}
 		lastMove = finite(before) ? shown.subtract(before) : Vec3.ZERO;
@@ -136,7 +184,11 @@ public final class ActorMotion {
 		Vec3 first = null;
 		double firstT = Double.MAX_VALUE;
 		for (Vec3 c : zones) {
-			if (c == null || Math.hypot(to.x - c.x, to.z - c.z) < zoneRadius) {
+			// A goal in the zone is the home's problem, not the path's. A model inside a zone (a big Pokémon sent out near
+			// its trainer) heading away from its centre goes straight: along a line leaving the centre it only gets
+			// farther, never deeper.
+			if (c == null || Math.hypot(to.x - c.x, to.z - c.z) < zoneRadius
+					|| Math.hypot(from.x - c.x, from.z - c.z) < zoneRadius && (from.x - c.x) * dx + (from.z - c.z) * dz > 0) {
 				continue;
 			}
 			double t = Math.max(0, Math.min(1, ((c.x - from.x) * dx + (c.z - from.z) * dz) / length2));
@@ -189,19 +241,19 @@ public final class ActorMotion {
 			placeAt(home);
 			return true;
 		}
-		if (!finite(goal) || shown.distanceTo(home) > MAX_AWAY || goal.distanceTo(home) > MAX_AWAY) {
-			goal = home;
-			idle = 0;
+		if (!finite(goal) || !finite(rest) || shown.distanceTo(home) > MAX_AWAY || goal.distanceTo(home) > MAX_AWAY
+				|| rest.distanceTo(home) > MAX_AWAY) {
+			rest = home;
+			command(home);
 			return true;
 		}
-		boolean away = !goal.equals(home) || shown.distanceTo(home) > ARRIVED;
+		boolean away = !goal.equals(rest) || shown.distanceTo(rest) > ARRIVED;
 		if (!away) {
 			idle = 0;
 			return false;
 		}
 		if (++idle > IDLE_LIMIT) {
-			goal = home;
-			idle = 0;
+			command(rest);
 			return true;
 		}
 		return false;

@@ -17,9 +17,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Moves the Pokémon of each staged battle as in the anime (anime-movement-plan.md §6), with the V3 camera only and in
  * singles only for now. Each Pokémon has its home spot (where it was sent out, corrected when unusable), rests there on
- * the ground, and the watchdog brings it back there after any fault (step 1). A physical move dashes it to its target,
- * the hit staggers the target, both go home (step 2); the model faces its opponent, or its way when it heads home, and
- * is drawn walking (or flying) while it moves. Client thread; ticked after {@link ShownPosition#tick}.
+ * the ground, and the watchdog brings it back there after any fault (step 1). A physical move dashes it to its target
+ * and it stays there, engaged; the hit knocks the target back. A move at range (either side's), its opponent leaving,
+ * or a calm spell makes an engaged Pokémon back off to a launch distance, where it rests (step 2, 2026-12-07). The model
+ * faces its opponent, or its way on a long trip, and is drawn walking (or flying) while it moves. Client thread; ticked
+ * after {@link ShownPosition#tick}.
  */
 public final class Choreographer {
 
@@ -34,6 +36,15 @@ public final class Choreographer {
 	private static final double FIELD_WIDTH_SHARE = 0.75;
 	/** Shown farther than this from its entity, the model is turned to its opponent on this client. */
 	private static final double FACING_AWAY = 0.3;
+	/** Backing off: this far from the opponent, a share of the gap between the homes, never closer than the minimum. */
+	static final double LAUNCH_SHARE = 0.75;
+	static final double LAUNCH_MIN = 4;
+	/** Ticks without a move in its battle before an engaged Pokémon backs off by itself (6 s: the players choosing). */
+	static final int CALM_TICKS = 120;
+	/** Ticks an engaged Pokémon stays put when its opponent falls or is recalled, before walking away (the fall). */
+	static final int LEFT_PAUSE = 25;
+	/** Shown this close (beyond both bodies), two Pokémon are in close quarters. */
+	static final double CLOSE = 1.5;
 	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("cobblemon_battle_showtime");
 	/** When the last battle message naming a move came: the timings below are measured from it (plan §10, step 2). */
 	private static long messageAt;
@@ -41,6 +52,9 @@ public final class Choreographer {
 	private static final class Actor {
 		final Entity entity;
 		final boolean local;
+		final Battle battle;
+		/** In contact with its opponent after a dash, staying there until something makes it back off. */
+		boolean engaged;
 		Vec3 sentOut;
 		ActorMotion motion;
 		Entity opponent;
@@ -53,7 +67,8 @@ public final class Choreographer {
 		float yaw = Float.NaN;
 		float previousYaw;
 
-		Actor(Entity entity, boolean local) {
+		Actor(Battle battle, Entity entity, boolean local) {
+			this.battle = battle;
 			this.entity = entity;
 			this.local = local;
 			this.sentOut = entity.position();
@@ -64,6 +79,9 @@ public final class Choreographer {
 	private static final class Battle {
 		final Map<Entity, Actor> actors = new IdentityHashMap<>();
 		FieldGrid grid;
+		List<Vec3> trainers = List.of();
+		/** Ticks since the last move in this battle. */
+		int calm;
 	}
 
 	private static final Map<BattleStage, Battle> BATTLES = new IdentityHashMap<>();
@@ -93,9 +111,9 @@ public final class Choreographer {
 		for (BattleStage stage : staged) {
 			BattleMovement<Entity> movement = registry.of(stage);
 			Battle battle = BATTLES.computeIfAbsent(stage, ignored -> new Battle());
-			List<Entity> mine = stage.activePokemons(true);
-			List<Entity> theirs = stage.activePokemons(false);
-			if (movement == null || mine.size() != 1 || theirs.size() != 1) {
+			List<Entity> mine = present(stage.activePokemons(true));
+			List<Entity> theirs = present(stage.activePokemons(false));
+			if (movement == null || mine.size() > 1 || theirs.size() > 1 || mine.isEmpty() && theirs.isEmpty()) {
 				// Singles only for now: doubles keep today's still Pokémon (plan §2).
 				if (movement != null) {
 					movement.clear();
@@ -104,10 +122,23 @@ public final class Choreographer {
 				battle.grid = null;
 				continue;
 			}
-			update(stage, battle, movement, mine.get(0), theirs.get(0));
+			// One side may be empty for a while (a knock-out, a switch): the other stays where it is shown. Dropping it
+			// then snapped it back to its entity, like a teleport (2026-12-07).
+			update(stage, battle, movement, mine.isEmpty() ? null : mine.get(0), theirs.isEmpty() ? null : theirs.get(0));
 		}
 	}
 
+	private static List<Entity> present(List<Entity> entities) {
+		List<Entity> present = new ArrayList<>(entities.size());
+		for (Entity entity : entities) {
+			if (entity != null && !entity.isRemoved()) {
+				present.add(entity);
+			}
+		}
+		return present;
+	}
+
+	/** One battle's tick; {@code mine} or {@code theirs} is null while that side has no Pokémon out. */
 	private static void update(BattleStage stage, Battle battle, BattleMovement<Entity> movement, Entity mine, Entity theirs) {
 		Iterator<Map.Entry<Entity, Actor>> it = battle.actors.entrySet().iterator();
 		while (it.hasNext()) {
@@ -118,12 +149,24 @@ public final class Choreographer {
 				battle.grid = null;
 			}
 		}
-		Actor local = actor(battle, mine, true);
-		Actor opponent = actor(battle, theirs, false);
-		local.opponent = theirs;
-		opponent.opponent = mine;
+		Actor local = mine == null ? null : actor(battle, mine, true);
+		Actor opponent = theirs == null ? null : actor(battle, theirs, false);
+		List<Actor> actors = new ArrayList<>(2);
+		boolean localLeft = false;
+		boolean opponentLeft = false;
+		if (local != null) {
+			localLeft = local.opponent != null && local.opponent != theirs;
+			local.opponent = theirs;
+			actors.add(local);
+		}
+		if (opponent != null) {
+			opponentLeft = opponent.opponent != null && opponent.opponent != mine;
+			opponent.opponent = mine;
+			actors.add(opponent);
+		}
+		battle.calm++;
 		boolean settling = false;
-		for (Actor actor : List.of(local, opponent)) {
+		for (Actor actor : actors) {
 			if (actor.age < SETTLE_TICKS) {
 				// Still landing: the home follows the entity, shown where it really is.
 				actor.age++;
@@ -135,20 +178,41 @@ public final class Choreographer {
 		List<Vec3> trainers = new ArrayList<>(2);
 		trainers.add(stage.trainerPosition(true));
 		trainers.add(stage.trainerPosition(false));
-		if (!settling) {
+		battle.trainers = trainers;
+		if (!settling && local != null && opponent != null) {
 			if (battle.grid == null) {
 				build(battle, local, opponent, trainers);
 			}
 			// Trainers walk during a battle (plan §4.6): a home a trainer stands on moves away, and comes back once freed.
 			// Only then: choosing again at every step made the Pokémon slide after a walking player (2026-12-07).
 			if (battle.grid != null && (crowded(local, trainers) || crowded(opponent, trainers))) {
-				for (Actor actor : List.of(local, opponent)) {
+				for (Actor actor : actors) {
 					settleHome(battle.grid, actor, trainers);
 				}
 			}
+			if (battle.grid != null) {
+				for (Actor actor : actors) {
+					Vec3 rest = actor.motion.rest();
+					if (!rest.equals(actor.motion.home()) && !HomeSpot.clearOfTrainers(rest, radius(actor), trainers)) {
+						// A trainer walked onto where it rests away from home: it rests on the nearest good spot instead.
+						actor.motion.restAt(HomeSpot.settle(rest, actor.local, radius(actor), battle.grid, trainers));
+					}
+				}
+			}
 		}
-		for (Actor actor : List.of(local, opponent)) {
+		for (Actor actor : actors) {
+			boolean left = actor == local ? localLeft : opponentLeft;
+			if (actor.engaged && left) {
+				// Its opponent fell or was called back: after a moment, it walks away from close quarters.
+				backOff(actor, true, LEFT_PAUSE, "opponent left");
+			} else if (actor.engaged && battle.calm > CALM_TICKS && actor.step == null) {
+				backOff(actor, true, 0, "calm");
+			}
 			if (actor.step != null && !actor.step.tick(actor.motion)) {
+				if (actor.step.engaged()) {
+					actor.engaged = true;
+					LOG.info("[Showtime anime] {} engaged in close quarters", actor.local ? "local" : "opponent");
+				}
 				actor.step = null;
 			}
 			actor.motion.avoid(trainers, HomeSpot.SAFE_RADIUS + radius(actor));
@@ -156,7 +220,7 @@ public final class Choreographer {
 			movement.set(actor.entity, actor.motion.shown().subtract(actor.entity.position()));
 			BY_ENTITY.put(actor.entity, actor);
 		}
-		for (Actor actor : List.of(local, opponent)) {
+		for (Actor actor : actors) {
 			turn(actor);
 		}
 	}
@@ -164,7 +228,7 @@ public final class Choreographer {
 	private static Actor actor(Battle battle, Entity entity, boolean local) {
 		Actor actor = battle.actors.get(entity);
 		if (actor == null) {
-			actor = new Actor(entity, local);
+			actor = new Actor(battle, entity, local);
 			battle.actors.put(entity, actor);
 			battle.grid = null;
 		}
@@ -175,17 +239,22 @@ public final class Choreographer {
 		return actor.entity.getBbWidth() / 2.0;
 	}
 
-	/** Whether a trainer stands on the actor's home, or has left the sent-out spot it had to give up. */
+	/**
+	 * Whether a trainer stands on the actor's home, or has left the sent-out spot it had to give up. The sent-out spot
+	 * itself only counts as crowded when a trainer touches the body ({@link HomeSpot#settleSentOut}).
+	 */
 	private static boolean crowded(Actor actor, List<Vec3> trainers) {
 		double radius = radius(actor);
-		return !HomeSpot.clearOfTrainers(actor.motion.home(), radius, trainers)
-				|| actor.blockedByTrainer && HomeSpot.clearOfTrainers(actor.sentOut, radius, trainers);
+		Vec3 home = actor.motion.home();
+		boolean taken = home.equals(actor.sentOut) ? HomeSpot.touchesTrainer(home, radius, trainers)
+				: !HomeSpot.clearOfTrainers(home, radius, trainers);
+		return taken || actor.blockedByTrainer && !HomeSpot.touchesTrainer(actor.sentOut, radius, trainers);
 	}
 
 	private static void settleHome(FieldGrid grid, Actor actor, List<Vec3> trainers) {
 		double radius = radius(actor);
-		actor.blockedByTrainer = !HomeSpot.clearOfTrainers(actor.sentOut, radius, trainers);
-		actor.motion.moveHome(HomeSpot.settle(actor.sentOut, actor.local, radius, grid, trainers));
+		actor.blockedByTrainer = HomeSpot.touchesTrainer(actor.sentOut, radius, trainers);
+		actor.motion.moveHome(HomeSpot.settleSentOut(actor.sentOut, actor.local, radius, grid, trainers));
 	}
 
 	/**
@@ -223,7 +292,8 @@ public final class Choreographer {
 		float wanted = own;
 		if (actor.opponent != null && (actor.motion.moving()
 				|| shown.distanceToSqr(actor.entity.position()) >= FACING_AWAY * FACING_AWAY)) {
-			wanted = Facing.wanted(shown, actor.motion.lastMove(), ShownPosition.feet(actor.opponent), actor.motion.moving(), own);
+			boolean ownWay = actor.motion.moving() && (actor.step == null || !actor.step.facesOpponent());
+			wanted = Facing.wanted(shown, actor.motion.lastMove(), ShownPosition.feet(actor.opponent), ownWay, own);
 		}
 		actor.yaw = Facing.turn(actor.yaw, wanted, Facing.TURN_SPEED);
 	}
@@ -238,16 +308,29 @@ public final class Choreographer {
 	}
 
 	/**
-	 * A move's animation packet (its start, plan §10 step 2): a physical move dashes its user to its target. True when
-	 * the dash takes the move, so that {@code MoveLunge} doesn't play its lunge too.
+	 * A move's animation packet (its start, plan §10 step 2): a physical move dashes its user to its target; any other
+	 * move (at range) makes whichever of the two is engaged back off first. True when the dash takes the move, so that
+	 * {@code MoveLunge} doesn't play its lunge too.
 	 */
 	public static boolean onMove(Entity user, String move, boolean physical) {
 		Actor actor = BY_ENTITY.get(user);
 		logTiming("animation " + move + (physical ? " (physical)" : ""), actor != null);
-		if (actor == null || !physical || actor.opponent == null) {
+		if (actor == null || actor.opponent == null) {
 			return false;
 		}
+		actor.battle.calm = 0;
 		Actor target = BY_ENTITY.get(actor.opponent);
+		if (!physical) {
+			// A move at range ends close quarters (2026-12-07): its user steps back before it, whether it came in or
+			// was come at, and an engaged opponent backs off too.
+			if (actor.engaged || target != null && close(actor, target)) {
+				backOff(actor, false, 0, "own move at range");
+			}
+			if (target != null && target.engaged) {
+				backOff(target, false, 0, "opponent's move at range");
+			}
+			return false;
+		}
 		if (target == null) {
 			return false;
 		}
@@ -291,6 +374,32 @@ public final class Choreographer {
 		}
 	}
 
+	/** Whether two actors are shown in close quarters. */
+	private static boolean close(Actor a, Actor b) {
+		Vec3 p = a.motion.shown();
+		Vec3 q = b.motion.shown();
+		return Math.hypot(p.x - q.x, p.z - q.z) < radius(a) + radius(b) + CLOSE;
+	}
+
+	/**
+	 * Steps an actor back to a launch distance from its opponent, checked against the field; with no field (its opponent
+	 * gone), back to its home spot. {@code walk}: at a calm pace, after {@code pause} ticks.
+	 */
+	private static void backOff(Actor actor, boolean walk, int pause, String why) {
+		actor.engaged = false;
+		LOG.info("[Showtime anime] {} backs off ({})", actor.local ? "local" : "opponent", why);
+		FieldGrid grid = actor.battle.grid;
+		if (grid == null || actor.opponent == null) {
+			play(actor, new Step.BackOff(actor.motion.home(), walk, pause));
+			return;
+		}
+		Vec3 opponent = ShownPosition.feet(actor.opponent);
+		Actor other = BY_ENTITY.get(actor.opponent);
+		double gap = actor.motion.home().distanceTo(other != null ? other.motion.home() : opponent);
+		Vec3 spot = Step.backOffSpot(actor.motion.shown(), opponent, Math.max(LAUNCH_MIN, gap * LAUNCH_SHARE));
+		play(actor, new Step.BackOff(HomeSpot.settle(spot, actor.local, radius(actor), grid, actor.battle.trainers), walk, pause));
+	}
+
 	/** Starts a choreography on an actor, cutting the one playing (never queued: plan §4.3). */
 	private static void play(Actor actor, Step step) {
 		actor.step = step;
@@ -303,7 +412,7 @@ public final class Choreographer {
 	 */
 	public static com.cobblemon.mod.common.entity.PoseType movingPose(Entity entity, com.cobblemon.mod.common.entity.PoseType own) {
 		Actor actor = BY_ENTITY.get(entity);
-		if (actor == null || !actor.motion.moving() || own == null) {
+		if (actor == null || !actor.motion.moving() || own == null || actor.step != null && !actor.step.walks()) {
 			return null;
 		}
 		return switch (own) {
