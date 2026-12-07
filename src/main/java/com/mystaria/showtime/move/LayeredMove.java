@@ -35,11 +35,18 @@ final class LayeredMove extends MoveEffect {
 	final RandomSource random = RandomSource.create();
 	private final boolean self;
 	private final boolean status;
+	/** A two-turn move's charging turn: only its gathering ("wind") layers play, for as long as a move on itself. */
+	private final boolean charging;
 	private boolean hit;
 	private int hitAge = -1;
 
 	LayeredMove(String move, Entity user, MoveSpec spec) {
+		this(move, user, spec, false);
+	}
+
+	LayeredMove(String move, Entity user, MoveSpec spec, boolean charging) {
 		super(move, user);
+		this.charging = charging;
 		this.spec = spec;
 		this.color = MoveSpec.color(spec.color, 0xFFFFFF);
 		this.accent = MoveSpec.color(spec.accent, 0xFFFFFF);
@@ -48,7 +55,7 @@ final class LayeredMove extends MoveEffect {
 		for (MoveSpec.Layer layer : spec.layers) {
 			selfOnly &= "self".equals(layer.phase);
 		}
-		this.self = selfOnly;
+		this.self = selfOnly || charging;
 		this.status = "status".equals(spec.category);
 	}
 
@@ -138,10 +145,13 @@ final class LayeredMove extends MoveEffect {
 		float t = age - 1 + partialTick;
 		float start;
 		int length;
+		if (charging && !"wind".equals(layer.phase)) {
+			return null;
+		}
 		switch (layer.phase == null ? "hit" : layer.phase) {
 			case "wind" -> {
 				start = 0;
-				length = WIND;
+				length = charging ? SELF : WIND;
 			}
 			case "travel" -> {
 				start = WIND;

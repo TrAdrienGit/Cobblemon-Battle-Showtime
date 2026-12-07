@@ -53,23 +53,59 @@ public abstract class Step {
 		private enum Phase { APPROACH, CONTACT, HOLD, DONE }
 
 		private final Vec3 contact;
+		private final boolean fast;
+		private final boolean pivot;
+		private final boolean recoil;
+		private final boolean force;
 		private Phase phase = Phase.APPROACH;
 		private int phaseAge;
 		private boolean struck;
 		private boolean reached;
 
 		public Dash(Vec3 contact) {
+			this(contact, false, false, false, false);
+		}
+
+		/**
+		 * {@code fast}: a priority move, close to a blink. {@code pivot}: heads home after the hit (U-turn).
+		 * {@code recoil}: staggers after its own hit. {@code force}: the hit blows the target back to its trainer.
+		 */
+		public Dash(Vec3 contact, boolean fast, boolean pivot, boolean recoil, boolean force) {
 			this.contact = contact;
+			this.fast = fast;
+			this.pivot = pivot;
+			this.recoil = recoil;
+			this.force = force;
 		}
 
 		@Override
 		protected void start(ActorMotion motion) {
-			motion.command(contact);
+			if (fast) {
+				motion.shove(contact);
+			} else {
+				motion.command(contact);
+			}
 		}
 
 		@Override
 		protected void hit() {
 			struck = true;
+			if (phase == Phase.HOLD) {
+				// Another hit of a multi-hit move: held in contact again.
+				phaseAge = 0;
+			}
+		}
+
+		public boolean pivot() {
+			return pivot;
+		}
+
+		public boolean recoil() {
+			return recoil;
+		}
+
+		public boolean force() {
+			return force;
 		}
 
 		@Override
@@ -121,7 +157,7 @@ public abstract class Step {
 			phaseAge = 0;
 		}
 
-		boolean struck() {
+		public boolean struck() {
 			return struck;
 		}
 	}
@@ -181,9 +217,9 @@ public abstract class Step {
 	}
 
 	/**
-	 * Leaving close quarters: steps back, still facing its opponent, to a launch distance, and rests there (not
-	 * necessarily its home spot, which is only for faults). Quick before a move at range; a calm walk, after a pause,
-	 * when its opponent has fallen or nothing happens.
+	 * A move to a spot where it then rests, still facing its opponent: backing off from close quarters to a launch
+	 * distance, a step forward, back home before a Protect. Quick before a move; a calm walk, after a pause, when its
+	 * opponent has fallen or nothing happens.
 	 */
 	public static final class BackOff extends Step {
 
@@ -251,6 +287,60 @@ public abstract class Step {
 	/** The spot a hit pushes the target to: straight away from its attacker. */
 	public static Vec3 staggerSpot(Vec3 target, Vec3 attacker) {
 		return target.add(flatDirection(target.subtract(attacker)).scale(Stagger.DISTANCE));
+	}
+
+	/**
+	 * Blown back toward its trainer (Roar, Dragon Tail): shoved there, and it stays there, recalled or not (going back
+	 * at once looked like a teleport, 2026-12-07).
+	 */
+	public static final class Blown extends Step {
+
+		static final int SHOVE_TICKS = 12;
+
+		private final Vec3 spot;
+
+		public Blown(Vec3 spot) {
+			this.spot = spot;
+		}
+
+		@Override
+		protected void start(ActorMotion motion) {
+			motion.restAt(spot);
+			motion.shove(spot);
+		}
+
+		@Override
+		protected boolean tick(ActorMotion motion) {
+			age++;
+			return !motion.shown().equals(spot) && age < SHOVE_TICKS;
+		}
+
+		@Override
+		protected boolean facesOpponent() {
+			return true;
+		}
+
+		@Override
+		protected boolean walks() {
+			return false;
+		}
+	}
+
+	/**
+	 * A step toward its opponent: {@code distance} along the way, never closer than {@code keep} to it (a status move on
+	 * it, a physical move from afar).
+	 */
+	public static Vec3 forwardSpot(Vec3 self, Vec3 opponent, double distance, double keep) {
+		double gap = Math.hypot(opponent.x - self.x, opponent.z - self.z);
+		double go = Math.max(0, Math.min(distance, gap - keep));
+		Vec3 dir = flatDirection(opponent.subtract(self));
+		return new Vec3(self.x + dir.x * go, self.y, self.z + dir.z * go);
+	}
+
+	/** Where a Pokémon blown toward its trainer lands: just outside the trainer's safe zone, on its own line. */
+	public static Vec3 blownSpot(Vec3 self, Vec3 trainer, double safe) {
+		Vec3 dir = flatDirection(self.subtract(trainer));
+		return new Vec3(trainer.x + dir.x * safe, self.y, trainer.z + dir.z * safe);
 	}
 
 	/**

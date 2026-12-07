@@ -50,6 +50,11 @@ public final class Choreographer {
 	static final int LEFT_PAUSE = 25;
 	/** Shown this close (beyond both bodies), two Pokémon are in close quarters. */
 	static final double CLOSE = 1.5;
+	/** A step toward the opponent (a status move on it, a physical move from afar), never closer than this to it. */
+	static final double STEP_FORWARD = 1.5;
+	static final double STEP_KEEP = 4;
+	/** Ticks after a move at range began before a pivot heads home, or a Roar blows its target away. */
+	static final int AFTER_MOVE = 15;
 	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("cobblemon_battle_showtime");
 	/** When the last battle message naming a move came: the timings below are measured from it (plan §10, step 2). */
 	private static long messageAt;
@@ -60,6 +65,11 @@ public final class Choreographer {
 		final Battle battle;
 		/** In contact with its opponent after a dash, staying there until something makes it back off. */
 		boolean engaged;
+		/** Knocked out: it lies where it fell until it is recalled. */
+		boolean fainted;
+		/** Something to do a few ticks after a move began (heading home after Volt Switch, a Roar's blast). */
+		Runnable pending;
+		int pendingIn;
 		Vec3 sentOut;
 		ActorMotion motion;
 		Entity opponent;
@@ -242,12 +252,15 @@ public final class Choreographer {
 			} else if (actor.engaged && battle.calm > CALM_TICKS && actor.step == null) {
 				backOff(actor, true, 0, "calm");
 			}
+			if (actor.pending != null && --actor.pendingIn <= 0) {
+				Runnable pending = actor.pending;
+				actor.pending = null;
+				pending.run();
+			}
 			if (actor.step != null && !actor.step.tick(actor.motion)) {
-				if (actor.step.engaged()) {
-					actor.engaged = true;
-					LOG.info("[Showtime anime] {} engaged in close quarters", actor.local ? "local" : "opponent");
-				}
+				Step ended = actor.step;
 				actor.step = null;
+				ended(actor, ended);
 			}
 			actor.motion.avoid(trainers, HomeSpot.SAFE_RADIUS + radius(actor));
 			actor.motion.tick();
@@ -343,19 +356,32 @@ public final class Choreographer {
 	}
 
 	/**
-	 * A move's animation packet (its start, plan §10 step 2): a physical move dashes its user to its target; any other
-	 * move (at range) makes whichever of the two is engaged back off first. True when the dash takes the move, so that
-	 * {@code MoveLunge} doesn't play its lunge too.
+	 * A move's animation packet (its start): the user moves as its kind says (plan §8, {@link MovePlan}). True when the
+	 * movement takes the move, so that {@code MoveLunge} doesn't play its lunge in place too. {@code category}:
+	 * "physical", "special" or "status".
 	 */
-	public static boolean onMove(Entity user, String move, boolean physical) {
+	public static boolean onMove(Entity user, String move, String category) {
 		Actor actor = BY_ENTITY.get(user);
-		logTiming("animation " + move + (physical ? " (physical)" : ""), actor != null);
-		if (actor == null || actor.opponent == null) {
+		logTiming("animation " + move + " (" + category + ")", actor != null);
+		if (actor == null || actor.opponent == null || actor.fainted) {
 			return false;
 		}
 		actor.battle.calm = 0;
 		Actor target = BY_ENTITY.get(actor.opponent);
-		if (!physical) {
+		java.util.Set<String> tags = MovePlan.tags(move);
+		MovePlan.Kind kind = MovePlan.kind(category, tags);
+		if (kind == MovePlan.Kind.CHARGE) {
+			if (ChargeTurns.charging(user, move, user.level().getGameTime())) {
+				// First turn: it charges at home.
+				actor.engaged = false;
+				play(actor, new Step.BackOff(actor.motion.home()));
+				return false;
+			}
+			// Second turn: it fires.
+			kind = MovePlan.fired(category, tags);
+		}
+		boolean physical = "physical".equals(category);
+		if (!physical && kind != MovePlan.Kind.NONE) {
 			// A move at range ends close quarters (2026-12-07): its user steps back before it, whether it came in or
 			// was come at, and an engaged opponent backs off too.
 			if (actor.engaged || target != null && close(actor, target)) {
@@ -364,30 +390,135 @@ public final class Choreographer {
 			if (target != null && target.engaged) {
 				backOff(target, false, 0, "opponent's move at range");
 			}
-			return false;
 		}
-		if (target == null) {
-			return false;
+		switch (kind) {
+			case HOME -> {
+				// Protect, Substitute: back home first, then it holds.
+				actor.engaged = false;
+				play(actor, new Step.BackOff(actor.motion.home()));
+				return false;
+			}
+			case DASH -> {
+				if (target == null) {
+					return false;
+				}
+				Vec3 contact = Step.contactSpot(actor.motion.shown(), target.motion.shown(), radius(actor), radius(target),
+						Step.sideFor(move));
+				play(actor, new Step.Dash(contact, tags.contains("priority"), tags.contains("pivot"), tags.contains("recoil"),
+						tags.contains("force")));
+				return true;
+			}
+			case STEP -> {
+				later(actor, tags, target);
+				if (target == null || actor.engaged || close(actor, target)) {
+					// Already at close quarters (a physical move from afar): it strikes where it stands.
+					return false;
+				}
+				Vec3 spot = Step.forwardSpot(actor.motion.shown(), target.motion.shown(), STEP_FORWARD,
+						STEP_KEEP + radius(actor) + radius(target));
+				FieldGrid grid = actor.battle.grid;
+				if (grid != null) {
+					spot = HomeSpot.settle(spot, actor.local, radius(actor), grid, actor.battle.trainers);
+				}
+				play(actor, new Step.BackOff(spot));
+				return true;
+			}
+			case PLANT, SELF -> {
+				later(actor, tags, target);
+				return false;
+			}
+			default -> {
+				return false;
+			}
 		}
-		Vec3 contact = Step.contactSpot(actor.motion.shown(), target.motion.shown(), radius(actor), radius(target),
-				Step.sideFor(move));
-		play(actor, new Step.Dash(contact));
-		return true;
 	}
 
-	/** A move's hit lands on {@code entity} (Cobblemon's impact cue): it staggers, and its attacker's dash goes on. */
+	/** What comes a moment after a move at range began: a pivot heads home, a Roar blows its target to its trainer. */
+	private static void later(Actor actor, java.util.Set<String> tags, Actor target) {
+		if (tags.contains("pivot")) {
+			actor.pending = () -> goHome(actor);
+			actor.pendingIn = AFTER_MOVE;
+		} else if (tags.contains("force") && target != null) {
+			actor.pending = () -> blow(target);
+			actor.pendingIn = AFTER_MOVE;
+		}
+	}
+
+	/** After a choreography: an engaged dash stays; a pivot heads home; a recoil staggers its user. */
+	private static void ended(Actor actor, Step step) {
+		if (!step.engaged()) {
+			return;
+		}
+		if (step instanceof Step.Dash dash && dash.pivot()) {
+			// U-turn, Flip Turn: back toward its trainer for the recall.
+			goHome(actor);
+			return;
+		}
+		actor.engaged = true;
+		LOG.info("[Showtime anime] {} engaged in close quarters", actor.local ? "local" : "opponent");
+		if (step instanceof Step.Dash dash && dash.recoil() && dash.struck() && actor.opponent != null) {
+			play(actor, new Step.Stagger(Step.staggerSpot(actor.motion.shown(), ShownPosition.feet(actor.opponent))));
+		}
+	}
+
+	private static void goHome(Actor actor) {
+		actor.engaged = false;
+		play(actor, new Step.BackOff(actor.motion.home()));
+	}
+
+	/** Blows an actor back toward its trainer, just outside the trainer's safe zone (Roar, Dragon Tail). */
+	private static void blow(Actor actor) {
+		if (actor.fainted) {
+			return;
+		}
+		List<Vec3> trainers = actor.battle.trainers;
+		Vec3 trainer = trainers.size() > (actor.local ? 0 : 1) ? trainers.get(actor.local ? 0 : 1) : null;
+		if (trainer == null) {
+			return;
+		}
+		actor.engaged = false;
+		play(actor, new Step.Blown(Step.blownSpot(actor.motion.shown(), trainer, HomeSpot.SAFE_RADIUS + radius(actor) + 0.3)));
+	}
+
+	/**
+	 * A move's hit lands on {@code entity} (Cobblemon's impact cue): it staggers (or, for Dragon Tail, is blown back to
+	 * its trainer), and its attacker's dash goes on.
+	 */
 	public static void onHit(Entity entity) {
 		Actor actor = BY_ENTITY.get(entity);
 		logTiming("impact", actor != null);
-		if (actor == null || actor.opponent == null) {
+		if (actor == null || actor.opponent == null || actor.fainted) {
 			return;
 		}
 		Actor attacker = BY_ENTITY.get(actor.opponent);
 		if (attacker != null && attacker.step != null) {
 			attacker.step.hit();
 		}
+		if (attacker != null && attacker.step instanceof Step.Dash dash && dash.force()) {
+			blow(actor);
+			return;
+		}
+		if (actor.step instanceof Step.Blown) {
+			// Already blown away (a Roar's cue comes after the blast): a knock-back would have sent it straight back.
+			return;
+		}
 		Vec3 from = attacker != null ? attacker.motion.shown() : ShownPosition.feet(actor.opponent);
 		play(actor, new Step.Stagger(Step.staggerSpot(actor.motion.shown(), from)));
+	}
+
+	/** A Pokémon is knocked out: it stops where it is, on the ground, and lies there until it is recalled. */
+	public static void onKnockOut(Entity entity) {
+		Actor actor = BY_ENTITY.get(entity);
+		if (actor == null) {
+			return;
+		}
+		actor.fainted = true;
+		actor.engaged = false;
+		actor.step = null;
+		actor.pending = null;
+		Vec3 shown = actor.motion.shown();
+		// A knock-out during a knock-back's jolt: down to the ground it rested on, not frozen in the air.
+		actor.motion.restAt(new Vec3(shown.x, Math.min(shown.y, actor.motion.rest().y), shown.z));
 	}
 
 	/** A battle message naming a move: the timings of what follows are measured from it. */
@@ -422,6 +553,9 @@ public final class Choreographer {
 	 */
 	private static void backOff(Actor actor, boolean walk, int pause, String why) {
 		actor.engaged = false;
+		if (actor.fainted) {
+			return;
+		}
 		LOG.info("[Showtime anime] {} backs off ({})", actor.local ? "local" : "opponent", why);
 		FieldGrid grid = actor.battle.grid;
 		if (grid == null || actor.opponent == null) {
@@ -473,6 +607,7 @@ public final class Choreographer {
 
 	/** Disconnect, world change, or another camera chosen: every battle forgets its movement. */
 	public static void reset() {
+		ChargeTurns.reset();
 		BATTLES.clear();
 		BY_ENTITY.clear();
 		messageAt = 0;

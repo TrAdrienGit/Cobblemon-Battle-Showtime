@@ -1,6 +1,15 @@
 # Anime-style movement: plan
 
-Status: **step 2 done and checked in game** (2026-12-07): the dash, the walk pose and the facing look right. Close quarters, backing off (§8), the stronger knock-back and the sent-out spot kept near the trainer checked in game the same day. Steps 0 and 1 done and checked in game. Step 0 (done): `move.anime.ShownPosition` is read
+Status: **step 3 done and checked in game** (2026-12-07); next: step 4. every row of §8 is played from the move's
+category and its tags in `choreography.json` (`MovePlan`): a physical move from afar or a status move on the opponent
+steps forward (1.5 blocks, keeping 4 from it); a special move plants; a move on itself hops in place; Protect and
+Substitute go home first; a two-turn move goes home on its first use and fires as its kind on the next (`ChargeTurns`: Cobblemon sends the
+same animation on both turns, so the first use draws only the move's gathering layers, with every camera); a priority dash
+is a blink; each hit of a multi-hit move holds the contact again; a recoil move staggers its user; U-turn heads home
+after the hit and Volt Switch 15 ticks after the move began; Roar and Dragon Tail blow the target to its trainer, where
+it then rests (a knock-back no longer cuts the blast: the target came straight back, 2026-12-07); a knock-out stops the Pokémon where it is, on the ground, until it is recalled. Left
+for later: crash damage and confusion self-hits (they need battle messages), the Substitute doll's spot, Fly and Dig
+(step 4), the recharge turn's panting (no movement). **Step 2 done and checked in game** (2026-12-07): the dash, the walk pose and the facing look right. Close quarters, backing off (§8), the stronger knock-back and the sent-out spot kept near the trainer checked in game the same day. Steps 0 and 1 done and checked in game. Step 0 (done): `move.anime.ShownPosition` is read
 by every effect, camera shot and ambiance aiming at a Pokémon, the render mixin draws the model there, and each staged
 battle has its own `BattleMovement`; trainers, the field frame (`BattleStage.sidePosition`) and the hall reflections
 keep the entity's own position. Step 1: `battle.BattleField` (the frame, shared by v1, v2 and the movement),

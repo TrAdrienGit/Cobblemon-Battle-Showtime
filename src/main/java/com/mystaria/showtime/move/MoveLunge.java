@@ -73,7 +73,8 @@ public final class MoveLunge {
 		String move = packet.getAnimation().iterator().next();
 		float[][] keys = keysFor(move, packet.getAnimation());
 		// The V3 camera's anime-style movement takes a physical move: a dash to the target instead of a lunge in place.
-		if (keys != null && com.mystaria.showtime.move.anime.Choreographer.onMove(entity, move, keys == PHYSICAL)) {
+		if (keys != null && com.mystaria.showtime.move.anime.Choreographer.onMove(entity, move,
+				keys == PHYSICAL ? "physical" : keys == STATUS ? "status" : "special")) {
 			return;
 		}
 		if (keys == null || BODY_ANIMATED.contains(move) || hasAnimation(delegate, packet.getAnimation())) {

@@ -104,6 +104,12 @@ public final class MoveEffects {
 		return spec == null ? null : new LayeredMove(move, user, spec);
 	}
 
+	/** The charging turn of a two-turn move: its gathering layers alone. */
+	private static MoveEffect charge(String move, Entity user) {
+		MoveSpec spec = MoveSpecs.get(move);
+		return spec == null ? null : new LayeredMove(move, user, spec, true);
+	}
+
 	private static boolean redrawn(String move) {
 		return MoveSpecs.get(move) != null;
 	}
@@ -119,10 +125,20 @@ public final class MoveEffects {
 			return;
 		}
 		Entity user = level.getEntity(packet.getEntityId());
-		if (!(user instanceof PokemonEntity) || playingFor(move, user) != null) {
+		if (!(user instanceof PokemonEntity)) {
 			return;
 		}
-		MoveEffect effect = create(move, user);
+		// A two-turn move's first use only gathers its power (Cobblemon sends the same animation on both turns).
+		boolean charging = false;
+		if (com.mystaria.showtime.move.anime.MovePlan.tags(move).contains("charge")) {
+			charging = com.mystaria.showtime.move.anime.ChargeTurns.charging(user, move, level.getGameTime());
+		} else {
+			com.mystaria.showtime.move.anime.ChargeTurns.used(user, move, level.getGameTime());
+		}
+		if (playingFor(move, user) != null) {
+			return;
+		}
+		MoveEffect effect = charging ? charge(move, user) : create(move, user);
 		if (effect != null) {
 			PLAYING.add(effect);
 		}

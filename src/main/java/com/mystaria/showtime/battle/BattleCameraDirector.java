@@ -255,6 +255,7 @@ public final class BattleCameraDirector {
 
 	/** A Pokémon is knocked out: the moment of the match, cut straight to it. */
 	public static void onKnockOut(Entity entity) {
+		com.mystaria.showtime.move.anime.Choreographer.onKnockOut(entity);
 		if (battleActive && entity != null && v2()) {
 			BattleCameraV2.onKnockOut(entity);
 		} else if (battleActive && entity != null) {
