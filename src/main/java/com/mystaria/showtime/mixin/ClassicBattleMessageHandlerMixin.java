@@ -19,5 +19,12 @@ public abstract class ClassicBattleMessageHandlerMixin {
 	@Inject(method = "handle(Lcom/cobblemon/mod/common/net/messages/client/battle/BattleMessagePacket;Lnet/minecraft/client/Minecraft;)V", at = @At("HEAD"))
 	private void showtime$stage(BattleMessagePacket packet, Minecraft client, CallbackInfo ci) {
 		ClassicBattles.onMessages(packet.getMessages());
+		// Any battle, classic or staged through the API: a miss makes its target dodge (V3 movement only).
+		for (net.minecraft.network.chat.Component message : packet.getMessages()) {
+			if (message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents contents
+					&& "cobblemon.battle.missed".equals(contents.getKey())) {
+				com.mystaria.showtime.move.anime.Choreographer.onMissed();
+			}
+		}
 	}
 }

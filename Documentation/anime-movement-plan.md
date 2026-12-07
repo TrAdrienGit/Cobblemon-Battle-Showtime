@@ -7,7 +7,8 @@ blocks above its ground) with a slow bob, hovering, flying on its way; a swimmer
 it is switched out, Gravity everyone for ten moves; Magnet Rise lifts its user for five of its moves, Telekinesis its
 target for three. Contact across layers: a ground attacker leaps in an arc (a flyer above its reach, its height × 1.5
 + 1, swoops down to meet it), a flyer dives onto a ground target; both go back to their distance at their own layer
-after the hit, never engaged across layers. Fly, Bounce and Sky Drop rise 14 blocks out of the frame, Dig and Dive sink
+after the hit, never engaged across layers (from a leap, one time in two it drops straight down and runs back along
+the ground instead, `Step.Drop`). A flyer comes out of its ball at its flying height. Fly, Bounce and Sky Drop rise 14 blocks out of the frame, Dig and Dive sink
 3 blocks, Phantom Force and Shadow Force fade at once; hidden until the second turn, they reappear above, under or
 beside the target and strike (the first turn draws only the move's gathering layers). A knocked-out flyer falls to the
 ground under it.
@@ -19,7 +20,10 @@ the sent-out spots (steps of at most 0.6 block, at most 0.6 above a sent-out flo
 stands and lava are left out, and knock-backs and blows stay on it. **Step 5 brought forward** and checked in game with
 them (2026-12-07): the camera's anchors follow where the Pokémon are shown and snap only on a switch, a move is
 filmed from the side of the line between user and target and its hit from the same side, and the eye backs out of any
-Pokémon's body. Next: step 6. Step 3: every row of §8 is played from the move's
+Pokémon's body. A second in-game check (2026-12-07) brought the flyers table (`air_species.json`: on a server the
+client has no behaviour data, so every Pokémon walked), flyers coming out of their ball in the air, a slower recovery
+after a hit, a dodge on a miss and the drop-and-run return from a leap; checked in game the same day. Next: step 6.
+Step 3: every row of §8 is played from the move's
 category and its tags in `choreography.json` (`MovePlan`): a physical move from afar or a status move on the opponent
 steps forward (1.5 blocks, keeping 4 from it); a special move plants; a move on itself hops in place; Protect and
 Substitute go home first; a two-turn move goes home on its first use and fires as its kind on the next (`ChargeTurns`: Cobblemon sends the
@@ -41,7 +45,7 @@ trainer stands on it or frees the sent-out spot (not at every step of a walking 
 trainers' safe zones by their tangents instead of through them. Step 2: a physical move plays `Step.Dash` (to a contact spot in front of
 the target, a little to one side chosen by the move's name, hit held on Cobblemon's impact cue; without a cue, ended
 after 25 ticks at contact) instead of `MoveLunge`'s lunge, and the attacker stays there, engaged (`ActorMotion`'s rest
-spot); the target plays `Step.Stagger` (1.5 back with a jolt, shoved faster than a glide, then back to its rest spot);
+spot); the target plays `Step.Stagger` (1.5 back with a jolt, shoved faster than a glide, still for 12 ticks, then dragging itself back to its rest spot at a walking pace);
 `Step.BackOff` takes an engaged Pokémon to a launch distance (§8).
 While gliding, `PokemonEntityPoseMixin` gives the model its walk, fly or swim pose; `Facing` turns it toward its
 opponent, or toward its way home, at most 45° a tick. The shadow and labels follow the render offset;
@@ -92,7 +96,7 @@ Kept from the design notes:
 | Who uses which move on whom | `ClassicBattles` reads each battle message, `BattleCameraDirector.onAction(users, targets)`. |
 | A move's timing | `MoveEffects`: Cobblemon's particles are used as cues (`start`, travel parts, `impact`); `onHit`. |
 | Send out, recall, knock-out | `BallSignals`, `ClassicBattleFaintHandlerMixin`, `BattleCameraDirector.onKnockOut`. |
-| How a species moves | Cobblemon's `behaviour.moving` (walk, fly, swim, can walk on water): no table to write by hand. |
+| How a species moves | Cobblemon's `behaviour.moving` (walk, fly, swim, can walk on water). Clients never receive it from a server, so the flyers come from `air_species.json`, generated from Cobblemon's species files (2026-12-07). |
 | Camera versions | `BattleCameraDirector.LATEST_CAMERA`, `ShowtimeConfig.cameraVersion`, menu choice. |
 | The ground | Stadiums built of blocks (`SceneLevel`) or the real world: both can be asked for a height. |
 
@@ -209,7 +213,7 @@ The layer only says where the Pokémon prefers to be. It never decides whether a
 
 | Attacker → target | Picture |
 |---|---|
-| Ground → air (Close Combat on a Charizard) | the attacker leaps in an arc to the target's height; if the target is too high for the attacker's size, the target swoops down to meet it on the impact, then climbs back |
+| Ground → air (Close Combat on a Charizard) | the attacker leaps in an arc to the target's height; if the target is too high for the attacker's size, the target swoops down to meet it on the impact, then climbs back; the attacker leaps back, or (one time in two) drops straight down and runs back along the ground |
 | Air → ground (Brave Bird on a Garchomp) | a dive onto the target, a pull-up after the hit, back to its height |
 | Air → air | a dash at height, as on the ground |
 | Ground move on a flyer (Earthquake, Spikes) | Cobblemon says it doesn't affect it: no hit shown, the flyer holds |
@@ -220,13 +224,14 @@ A special move across layers only turns and aims: no climb or dive is needed.
 
 | Kind | Before | On impact | After |
 |---|---|---|---|
-| Physical, contact | dash to contact distance, slight side offset (already in contact: strikes there) | the hit (move effect), the target is knocked back 1.5 blocks with a jolt, then returns | the attacker stays in contact, engaged |
+| Physical, contact | dash to contact distance, slight side offset (already in contact: strikes there) | the hit (move effect), the target is knocked back 1.5 blocks with a jolt, stays still a moment, then drags itself back slowly | the attacker stays in contact, engaged |
 | Physical, no contact (Earthquake, Rock Slide) | short step forward, or a leap for falling moves | target staggers | settle |
 | Special | an engaged Pokémon (either side's) backs off to a launch distance, still facing its opponent, and rests there | target staggers or holds | settle |
 | Protection (Protect, Detect, King's Shield...) | back home first, then holds | the hit is blocked in front of it | holds home |
 | Status on self | from home, a hop (as `MoveLunge`) | — | — |
 | Status on the opponent | a step forward | — | settle |
-| Missed / failed / protected | same approach, the hit goes past or is blocked: no forced dodge | — | settle |
+| Missed | same approach | the target dodges: it waits for the attack, jumps 1.3 blocks aside with a hop, holds, goes back (Cobblemon's "But it missed.", 2026-12-07) | the attacker backs off, never engaged |
+| Failed / protected | same approach, the hit is blocked | — | settle |
 | Knock-out | — | the fall, where it stands (a flyer falls to the ground) | stays there until recalled |
 
 Close quarters (2026-12-07): fighters stay at close range and ranged Pokémon keep their distance, decided by the move

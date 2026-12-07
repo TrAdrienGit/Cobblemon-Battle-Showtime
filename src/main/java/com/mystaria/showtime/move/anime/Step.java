@@ -132,6 +132,11 @@ public abstract class Step {
 			return across;
 		}
 
+		/** It leapt up (from the ground to a flyer). */
+		public boolean leapt() {
+			return via != null;
+		}
+
 		@Override
 		protected boolean tick(ActorMotion motion) {
 			age++;
@@ -191,8 +196,9 @@ public abstract class Step {
 	}
 
 	/**
-	 * The target of a hit: knocked back, clearly and fast, with a little jolt up, then back to its rest spot (into
-	 * contact again when it was engaged). 0.7 blocks could not be seen in game (2026-12-07).
+	 * The target of a hit: knocked back, clearly and fast, with a little jolt up; then it stays still a moment, and drags
+	 * itself back to its rest spot at a walking pace (into contact again when it was engaged). 0.7 blocks could not be
+	 * seen in game; a quick way back made the hit look slight (2026-12-07).
 	 */
 	public static final class Stagger extends Step {
 
@@ -203,9 +209,17 @@ public abstract class Step {
 		/** The way out (up), then the landing, each for at most this long. */
 		static final int OUT_TICKS = 4;
 		static final int LAND_TICKS = 4;
+		/** It stays still this long once it has landed. */
+		static final int STILL_TICKS = 12;
+		/** The slow way back lasts at most this long: the whole stagger ends before the watchdog. */
+		static final int BACK_TICKS = 36;
 
 		private final Vec3 spot;
 		private boolean landing;
+		private boolean still;
+		private boolean back;
+		private int stillAge;
+		private int backAge;
 
 		public Stagger(Vec3 spot) {
 			this.spot = spot;
@@ -226,11 +240,23 @@ public abstract class Step {
 				}
 				return true;
 			}
-			if (motion.shown().equals(spot) || age >= OUT_TICKS + LAND_TICKS) {
-				motion.backToRest();
-				return false;
+			if (!still) {
+				if (motion.shown().equals(spot) || age >= OUT_TICKS + LAND_TICKS) {
+					still = true;
+					stillAge = 0;
+					motion.command(motion.shown());
+				}
+				return true;
 			}
-			return true;
+			if (!back) {
+				if (++stillAge >= STILL_TICKS) {
+					back = true;
+					backAge = 0;
+					motion.dragBackToRest();
+				}
+				return true;
+			}
+			return !motion.shown().equals(motion.rest()) && ++backAge < BACK_TICKS;
 		}
 
 		@Override
@@ -297,6 +323,64 @@ public abstract class Step {
 				return true;
 			}
 			return !motion.shown().equals(spot) && age < pause + (walk ? WALK_LIMIT : LIMIT);
+		}
+
+		@Override
+		protected boolean facesOpponent() {
+			return true;
+		}
+	}
+
+	/**
+	 * Back from a leap up to a flyer, the other way (one time in two, 2026-12-07): it falls straight down to the ground
+	 * under it, lands for a moment, then runs back to its distance along the ground.
+	 */
+	public static final class Drop extends Step {
+
+		/** The fall lasts at most this long, the landing this long, the run back at most this long. */
+		static final int FALL_LIMIT = 15;
+		static final int LAND_TICKS = 4;
+		static final int RUN_LIMIT = 30;
+
+		private final Vec3 floor;
+		private final Vec3 spot;
+		private int landedAt = -1;
+		private boolean running;
+
+		public Drop(Vec3 floor, Vec3 spot) {
+			this.floor = floor;
+			this.spot = spot;
+		}
+
+		@Override
+		protected void start(ActorMotion motion) {
+			motion.shove(floor);
+		}
+
+		@Override
+		protected boolean tick(ActorMotion motion) {
+			age++;
+			if (landedAt < 0) {
+				if (motion.shown().equals(floor) || age >= FALL_LIMIT) {
+					landedAt = age;
+					motion.command(motion.shown());
+				}
+				return true;
+			}
+			if (!running) {
+				if (age - landedAt >= LAND_TICKS) {
+					running = true;
+					motion.restAt(spot);
+				}
+				return true;
+			}
+			return !motion.shown().equals(spot) && age - landedAt - LAND_TICKS < RUN_LIMIT;
+		}
+
+		/** Drawn running only on the ground: the fall is not a walk. */
+		@Override
+		protected boolean walks() {
+			return running;
 		}
 
 		@Override
@@ -381,6 +465,94 @@ public abstract class Step {
 	/** The spot a hit pushes the target to: straight away from its attacker. */
 	public static Vec3 staggerSpot(Vec3 target, Vec3 attacker) {
 		return target.add(flatDirection(target.subtract(attacker)).scale(Stagger.DISTANCE));
+	}
+
+	/** Where a dodge goes: {@link Dodge#DISTANCE} to one side of the attack's line ({@code side} 1 or -1). */
+	public static Vec3 dodgeSpot(Vec3 target, Vec3 attacker, int side) {
+		Vec3 dir = flatDirection(target.subtract(attacker));
+		return target.add(new Vec3(-dir.z, 0, dir.x).scale(Dodge.DISTANCE * side));
+	}
+
+	/**
+	 * The target of a move that misses: it waits for the attack to come, jumps aside, holds a moment, then goes back to
+	 * its rest spot (2026-12-07). {@code wait}: ticks until the attack would land.
+	 */
+	public static final class Dodge extends Step {
+
+		/** How far aside it jumps, and how high. */
+		public static final double DISTANCE = 1.3;
+		public static final double HOP = 0.3;
+		static final int OUT_TICKS = 5;
+		static final int HOLD_TICKS = 8;
+		static final int BACK_LIMIT = 25;
+		/** It waits for the attack this long at most. */
+		static final int WAIT_LIMIT = 30;
+
+		private final Vec3 spot;
+		private final int wait;
+		private int phase;
+		private int phaseAge;
+
+		public Dodge(Vec3 spot, int wait) {
+			this.spot = spot;
+			this.wait = Math.max(0, Math.min(WAIT_LIMIT, wait));
+		}
+
+		@Override
+		protected void start(ActorMotion motion) {
+			if (wait == 0) {
+				jump(motion);
+			}
+		}
+
+		private void jump(ActorMotion motion) {
+			phase = 1;
+			phaseAge = 0;
+			motion.shove(spot.add(0, HOP, 0));
+		}
+
+		@Override
+		protected boolean tick(ActorMotion motion) {
+			age++;
+			phaseAge++;
+			switch (phase) {
+				case 0 -> {
+					// Waiting for the attack: the watchdog must not count it as idle time away from its rest.
+					motion.command(motion.shown());
+					if (age >= wait) {
+						jump(motion);
+					}
+				}
+				case 1 -> {
+					if (phaseAge >= OUT_TICKS) {
+						phase = 2;
+						phaseAge = 0;
+						motion.shove(spot);
+					}
+				}
+				case 2 -> {
+					if (phaseAge >= HOLD_TICKS) {
+						phase = 3;
+						phaseAge = 0;
+						motion.backToRest();
+					}
+				}
+				default -> {
+					return !motion.shown().equals(motion.rest()) && phaseAge < BACK_LIMIT;
+				}
+			}
+			return true;
+		}
+
+		@Override
+		protected boolean facesOpponent() {
+			return true;
+		}
+
+		@Override
+		protected boolean walks() {
+			return false;
+		}
 	}
 
 	/**

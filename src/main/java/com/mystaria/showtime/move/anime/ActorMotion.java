@@ -111,6 +111,12 @@ public final class ActorMotion {
 		command(rest);
 	}
 
+	/** Head back to its rest spot at a walking pace: dragging itself back after a hit. */
+	public void dragBackToRest() {
+		command(rest);
+		walking = true;
+	}
+
 	/** Shown at home at once, with no glide: the Pokémon has just been sent out there. */
 	public void placeAt(Vec3 spot) {
 		home = spot;

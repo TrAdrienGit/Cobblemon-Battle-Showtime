@@ -111,11 +111,20 @@ public final class Choreographer {
 			this.motion = new ActorMotion(sentOut);
 		}
 
+		/** Its last move missed: a dash doesn't stay in contact with a target that dodged. */
+		boolean missed;
+		/** Its layer has been read (see {@link #classify}). */
+		boolean classified;
+
 		/**
-		 * Its layer, from what Cobblemon says of its species: read once it has landed, since on its first ticks the
-		 * client may not know its species yet (every Pokémon was taken for a walker, 2026-12-07).
+		 * Its layer, from what Cobblemon says of its species: read as soon as the client knows its species, so that a
+		 * flyer comes out of its ball in the air, not on the ground and then up (2026-12-07). {@code last}: read it
+		 * anyway (a walker) when the species is still unknown. Returns whether it was read.
 		 */
-		void classify() {
+		boolean classify(boolean last) {
+			if (!last && !knowsSpecies()) {
+				return false;
+			}
 			boolean canFly = false;
 			boolean levitates = false;
 			boolean canSwim = false;
@@ -136,6 +145,14 @@ public final class Choreographer {
 				} catch (RuntimeException e) {
 					// A form without behaviour data: a walker, as before.
 				}
+				// On a server the client gets no behaviour data at all: the table built from Cobblemon's files decides.
+				try {
+					String id = pokemon.getPokemon().getSpecies().getResourceIdentifier().getPath();
+					canFly |= AirSpecies.flies(id);
+					levitates |= AirSpecies.levitates(id);
+				} catch (RuntimeException e) {
+					// No species yet: as above.
+				}
 			}
 			this.flies = canFly;
 			this.swims = canSwim && !canWalk;
@@ -145,6 +162,16 @@ public final class Choreographer {
 					? pokemon.getPokemon().getSpecies().getName() : "?";
 			LOG.info("[Showtime anime] {} {} sent out: {}", local ? "local" : "opponent", species,
 					layer.inAir() ? (canFly ? "flies" : "levitates") : swims ? "swims" : "walks");
+			return true;
+		}
+
+		private boolean knowsSpecies() {
+			try {
+				return entity instanceof com.cobblemon.mod.common.entity.pokemon.PokemonEntity pokemon
+						&& pokemon.getPokemon().getSpecies().getResourceIdentifier() != null;
+			} catch (RuntimeException e) {
+				return false;
+			}
 		}
 	}
 
@@ -272,11 +299,13 @@ public final class Choreographer {
 				// Still landing: the home follows the entity, shown where it really is.
 				actor.age++;
 				actor.sentOut = actor.entity.position();
-				actor.motion.placeAt(actor.sentOut);
-				settling = true;
-				if (actor.age == SETTLE_TICKS) {
-					actor.classify();
+				if (!actor.classified) {
+					actor.classified = actor.classify(actor.age == SETTLE_TICKS);
 				}
+				// A flyer comes out at its flying height (the field's ceiling, once surveyed, may bring it a little lower).
+				actor.motion.placeAt(actor.layer.inAir()
+						? actor.sentOut.add(0, AirLayer.height(actor.entity.getBbHeight()), 0) : actor.sentOut);
+				settling = true;
 			}
 		}
 		List<Vec3> trainers = new ArrayList<>(2);
@@ -548,6 +577,8 @@ public final class Choreographer {
 		java.util.Set<String> tags = MovePlan.tags(move);
 		MovePlan.Kind kind = MovePlan.kind(category, tags);
 		actor.lastMove = move;
+		actor.missed = false;
+		lastUser = actor;
 		// The layers first (plan §7): Gravity wears off, Roost lands its user, Magnet Rise lifts it...
 		for (Actor each : actor.battle.actors.values()) {
 			each.layer.anyMove();
@@ -723,9 +754,19 @@ public final class Choreographer {
 			goHome(actor);
 			return;
 		}
+		if (step instanceof Step.Dash && actor.missed) {
+			// Its target dodged: nothing to stay in contact with.
+			backOff(actor, false, 0, "missed");
+			return;
+		}
 		if (step instanceof Step.Dash dash && dash.across()) {
-			// No close quarters between the ground and the air: back to its distance, at its own layer (2026-12-07).
-			backOff(actor, false, 0, "across layers");
+			// No close quarters between the ground and the air: back to its distance, at its own layer (2026-12-07). From
+			// a leap, one time in two it drops straight down and runs back along the ground instead of leaping back.
+			if (dash.leapt() && !actor.layer.inAir() && java.util.concurrent.ThreadLocalRandom.current().nextBoolean()) {
+				drop(actor);
+			} else {
+				backOff(actor, false, 0, "across layers");
+			}
 			return;
 		}
 		actor.engaged = true;
@@ -805,6 +846,47 @@ public final class Choreographer {
 		actor.motion.shove(fallen);
 	}
 
+	/** The actor whose move started last: a "missed" message is about it. */
+	private static Actor lastUser;
+
+	/**
+	 * Cobblemon's "But it missed." (it names no one): the last move's target dodges, jumping aside as the attack would
+	 * land (2026-12-07).
+	 */
+	public static void onMissed() {
+		Actor user = lastUser;
+		if (user == null || user.opponent == null || BY_ENTITY.get(user.entity) != user) {
+			return;
+		}
+		Actor target = BY_ENTITY.get(user.opponent);
+		if (target == null || target.fainted || target.hidden) {
+			return;
+		}
+		LOG.info("[Showtime anime] {} dodges", target.local ? "local" : "opponent");
+		Vec3 from = user.motion.shown();
+		Vec3 at = target.motion.shown();
+		int side = java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 1 : -1;
+		Vec3 spot = withinField(target, Step.dodgeSpot(at, from, side));
+		if (spot.distanceTo(at) < Step.Dodge.DISTANCE * 0.5) {
+			spot = withinField(target, Step.dodgeSpot(at, from, -side));
+		}
+		user.missed = true;
+		target.engaged = false;
+		play(target, new Step.Dodge(spot, dodgeWait(user, at)));
+	}
+
+	/** Ticks until the attack would land: a dash's way at its speed, else about the time a ranged move takes. */
+	private static int dodgeWait(Actor user, Vec3 target) {
+		if (user.step instanceof Step.Dash) {
+			double way = Math.max(0, user.motion.shown().distanceTo(target) - 1.5);
+			return (int) Math.round(way / ActorMotion.SPEED_MAX) + 2;
+		}
+		return DODGE_RANGED_WAIT;
+	}
+
+	/** A ranged move's impact comes about a second after its animation starts: the dodge comes a little before. */
+	static final int DODGE_RANGED_WAIT = 12;
+
 	/** A battle message naming a move: the timings of what follows are measured from it. */
 	public static void onMoveMessage(String user) {
 		if (BY_ENTITY.isEmpty()) {
@@ -837,23 +919,34 @@ public final class Choreographer {
 	 */
 	private static void backOff(Actor actor, boolean walk, int pause, String why) {
 		actor.engaged = false;
-		if (actor.fainted) {
+		if (actor.fainted || actor.hidden) {
 			return;
 		}
 		LOG.info("[Showtime anime] {} backs off ({})", actor.local ? "local" : "opponent", why);
-		FieldGrid grid = actor.battle.grid;
-		if (grid == null || actor.opponent == null) {
-			play(actor, new Step.BackOff(actor.motion.home(), walk, pause));
+		play(actor, new Step.BackOff(launchSpot(actor), walk, pause));
+	}
+
+	/** After a leap up to a flyer: straight down to the ground under it, then back to its distance along the ground. */
+	private static void drop(Actor actor) {
+		actor.engaged = false;
+		if (actor.fainted || actor.hidden) {
 			return;
 		}
-		if (actor.hidden) {
-			return;
+		LOG.info("[Showtime anime] {} drops back to the ground", actor.local ? "local" : "opponent");
+		Vec3 shown = actor.motion.shown();
+		play(actor, new Step.Drop(new Vec3(shown.x, groundAt(actor, shown), shown.z), launchSpot(actor)));
+	}
+
+	/** Where it backs off to: a launch distance from its opponent, checked against the field (home with no field). */
+	private static Vec3 launchSpot(Actor actor) {
+		if (actor.battle.grid == null || actor.opponent == null) {
+			return actor.motion.home();
 		}
 		Vec3 opponent = ShownPosition.feet(actor.opponent);
 		Actor other = BY_ENTITY.get(actor.opponent);
 		double gap = actor.motion.home().distanceTo(other != null ? other.motion.home() : opponent);
 		Vec3 spot = Step.backOffSpot(actor.motion.shown(), opponent, Math.max(LAUNCH_MIN, gap * LAUNCH_SHARE));
-		play(actor, new Step.BackOff(settle(actor, spot), walk, pause));
+		return settle(actor, spot);
 	}
 
 	/** Starts a choreography on an actor, cutting the one playing (never queued: plan §4.3). */
@@ -917,5 +1010,6 @@ public final class Choreographer {
 		BATTLES.clear();
 		BY_ENTITY.clear();
 		messageAt = 0;
+		lastUser = null;
 	}
 }

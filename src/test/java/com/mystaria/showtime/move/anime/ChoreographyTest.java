@@ -134,7 +134,7 @@ class ChoreographyTest {
 	}
 
 	@Test
-	void aStaggerKnocksBackFastWithAJoltThenGoesBackToWhereItRested() {
+	void aStaggerKnocksBackFastHoldsStillThenDragsItselfBackSlowly() {
 		Vec3 spot = Step.staggerSpot(TARGET, HOME);
 		assertEquals(TARGET.x + Step.Stagger.DISTANCE, spot.x, 1.0E-9);
 		ActorMotion motion = new ActorMotion(TARGET);
@@ -142,19 +142,41 @@ class ChoreographyTest {
 		stagger.start(motion);
 		double highest = motion.shown().y;
 		double farthest = 0;
+		double fastestOut = 0;
+		double fastestBack = 0;
+		int landed = -1;
+		int leftSpot = -1;
 		int ended = -1;
-		for (int i = 1; i <= 40 && ended < 0; i++) {
+		for (int i = 1; i <= 80 && ended < 0; i++) {
 			boolean going = stagger.tick(motion);
 			motion.tick();
+			Vec3 step = motion.lastMove();
 			highest = Math.max(highest, motion.shown().y);
 			farthest = Math.max(farthest, motion.shown().x - TARGET.x);
+			if (step.x > 0) {
+				fastestOut = Math.max(fastestOut, step.length());
+			} else if (step.x < 0) {
+				fastestBack = Math.max(fastestBack, step.length());
+				if (leftSpot < 0) {
+					leftSpot = i;
+				}
+			}
+			if (landed < 0 && motion.shown().equals(spot)) {
+				landed = i;
+			}
 			if (!going) {
 				ended = i;
 			}
 		}
-		assertTrue(ended > 0 && ended <= Step.Stagger.OUT_TICKS + Step.Stagger.LAND_TICKS, "ended at " + ended);
 		assertTrue(farthest > 1.2, "knocked " + farthest);
 		assertTrue(highest > TARGET.y + 0.15, "jolt " + highest);
+		// Still a while once landed, then back much slower than it was thrown.
+		assertTrue(landed > 0 && leftSpot - landed >= Step.Stagger.STILL_TICKS - 1, "landed " + landed + ", left " + leftSpot);
+		assertTrue(fastestBack <= ActorMotion.WALK_MAX + 1.0E-9, "back at " + fastestBack);
+		assertTrue(fastestOut > 3 * fastestBack, "out at " + fastestOut + ", back at " + fastestBack);
+		assertTrue(ended > 0, "never ended");
+		assertTrue(ended < ActorMotion.IDLE_LIMIT, "ended at " + ended);
+		assertEquals(TARGET, motion.shown());
 		assertEquals(TARGET, motion.goal());
 		assertFalse(stagger.walks());
 		assertTrue(stagger.facesOpponent());
@@ -210,5 +232,67 @@ class ChoreographyTest {
 			paused.tick();
 		}
 		assertEquals(HOME, paused.shown());
+	}
+
+	@Test
+	void aDodgeWaitsForTheAttackJumpsAsideThenComesBack() {
+		Vec3 spot = Step.dodgeSpot(TARGET, HOME, 1);
+		assertEquals(Step.Dodge.DISTANCE, spot.distanceTo(TARGET), 1.0E-9);
+		assertEquals(TARGET.x, spot.x, 1.0E-9);
+		assertEquals(TARGET.x, Step.dodgeSpot(TARGET, HOME, -1).x, 1.0E-9);
+		ActorMotion motion = new ActorMotion(TARGET);
+		Step.Dodge dodge = new Step.Dodge(spot, 10);
+		dodge.start(motion);
+		int ended = -1;
+		double farthest = 0;
+		double highest = TARGET.y;
+		for (int i = 1; i <= 100 && ended < 0; i++) {
+			boolean going = dodge.tick(motion);
+			assertFalse(motion.tick(), "watchdog at " + i);
+			if (i < 10) {
+				assertEquals(TARGET, motion.shown(), "still before the attack, tick " + i);
+			}
+			farthest = Math.max(farthest, motion.shown().distanceTo(new Vec3(TARGET.x, motion.shown().y, TARGET.z)));
+			highest = Math.max(highest, motion.shown().y);
+			if (!going) {
+				ended = i;
+			}
+		}
+		assertTrue(ended > 0, "never ended");
+		assertTrue(farthest > 1.0, "aside " + farthest);
+		assertTrue(highest > TARGET.y + 0.1, "hop " + highest);
+		assertEquals(TARGET, motion.shown());
+		assertTrue(dodge.facesOpponent());
+	}
+
+	@Test
+	void aDropFallsStraightDownThenRunsBackAlongTheGround() {
+		Vec3 top = new Vec3(5, 67, 1);
+		Vec3 floor = new Vec3(5, 64, 1);
+		Vec3 spot = new Vec3(1, 64, 0);
+		ActorMotion motion = new ActorMotion(top);
+		Step.Drop drop = new Step.Drop(floor, spot);
+		drop.start(motion);
+		int ended = -1;
+		boolean landed = false;
+		for (int i = 1; i <= 80 && ended < 0; i++) {
+			boolean going = drop.tick(motion);
+			motion.tick();
+			if (!landed) {
+				assertEquals(top.x, motion.shown().x, 1.0E-9, "straight down, tick " + i);
+				assertEquals(top.z, motion.shown().z, 1.0E-9, "straight down, tick " + i);
+				landed = motion.shown().equals(floor);
+				assertFalse(drop.walks(), "not running in the air");
+			} else {
+				assertTrue(motion.shown().y <= floor.y + 1.0E-9, "along the ground, tick " + i);
+			}
+			if (!going) {
+				ended = i;
+			}
+		}
+		assertTrue(landed, "never landed");
+		assertTrue(ended > 0 && ended < ActorMotion.IDLE_LIMIT, "ended at " + ended);
+		assertEquals(spot, motion.shown());
+		assertEquals(spot, motion.rest());
 	}
 }

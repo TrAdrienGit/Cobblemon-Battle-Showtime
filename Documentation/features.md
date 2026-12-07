@@ -18,8 +18,10 @@ remove it from roadmap.md.
   (`move.anime`, singles; in progress, see anime-movement-plan.md). Each Pokémon has a home spot on a surveyed field
   (the flat ground between the arena's walls, under no low ceiling, sized from the trainers and the Pokémon); a
   physical move dashes it into close quarters, where fighters stay until a move at range, a fall or a calm spell makes
-  them back off; hits knock the target back, Roar and Dragon Tail blow it to its trainer, U-turn heads home, two-turn
-  moves charge first. Flyers and levitating Pokémon hover at a height by size; ground and air meet by leaps and dives;
+  them back off; hits knock the target back (it holds still, then drags itself back), a missed move is dodged, Roar and
+  Dragon Tail blow it to its trainer, U-turn heads home, two-turn moves charge first. Flyers (read from
+  `air_species.json`) come out of their ball at their height and hover there; ground and air meet by leaps (back by a
+  leap or by a drop and a run along the ground) and dives;
   Roost, Smack Down, Gravity and Magnet Rise change layers; Fly, Dig and Phantom Force leave sight between their turns.
   Every glide speeds up and brakes. Its shots film a move from the side of the line between the two Pokémon, follow
   them as they move and keep the eye out of their bodies. Validated in game 2026-12-07 (steps 0 to 5).
@@ -30,7 +32,8 @@ remove it from roadmap.md.
   closer or higher variant); while one plays, a spring arm keeps the eye in front of anything that comes between it
   and its subject; the field's anchors and the eye and aim are damped springs, so lunges and bobs don't shake the
   frame. People around the field (trainers, players, NPCs) count as obstacles too. Validated in game 2026-11-09.
-- **Camera version setting:** "Battle camera: latest (v3) / v1 / v2 / v3". "Latest" (the default, stored as 0) always
+- **Camera version setting:** "Battle camera: latest (Animation) / Legacy / Revolution / Animation" (v1, v2, v3 in the
+  code and config; players only see the names, `settings.camera_name_<n>`). "Latest" (the default, stored as 0) always
   plays the newest camera, so a fresh install gets each new version; a number stays on that one. The first camera is
   kept as a fallback.
 - **First camera (v1):**
