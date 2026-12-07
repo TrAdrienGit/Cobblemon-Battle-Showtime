@@ -16,16 +16,19 @@ public final class ActorMotion {
 	public static final double MAX_AWAY = 24;
 	/** Ticks away from its rest spot without a new command before the watchdog calls it back (3 s). */
 	public static final int IDLE_LIMIT = 60;
-	/** Glide speed, in blocks a tick: a share of the distance left, kept between these. Fast, as in the anime. */
-	static final double SPEED_SHARE = 0.35;
-	static final double SPEED_MIN = 0.08;
-	static final double SPEED_MAX = 0.9;
-	/** A shove (a hit's knock-back): a bigger share, so it snaps away. */
-	static final double SHOVE_SHARE = 0.6;
-	/** A walk (back to its place after a knock-out, a calm spell): slow enough to be seen walking, not a jump. */
-	static final double WALK_SHARE = 0.12;
-	static final double WALK_MIN = 0.05;
-	static final double WALK_MAX = 0.2;
+	/**
+	 * The glide, in blocks a tick: it speeds up by {@code ACCEL} a tick to its top speed, and brakes just as smoothly to
+	 * stop on its goal. Fast, as in the anime (a dash across the field takes about a second), but never a jump: the old
+	 * glide set off at full speed and looked jerky (2026-12-07).
+	 */
+	static final double SPEED_MAX = 0.6;
+	static final double ACCEL = 0.12;
+	/** A shove (a hit's knock-back): quicker to go and to stop, so it snaps away. */
+	static final double SHOVE_MAX = 0.9;
+	static final double SHOVE_ACCEL = 0.3;
+	/** A walk (back to its place after a knock-out, a calm spell): slow enough to be seen walking. */
+	static final double WALK_MAX = 0.15;
+	static final double WALK_ACCEL = 0.03;
 	private static final double ARRIVED = 0.02;
 	/** How far outside a safe zone a detour passes. */
 	static final double DETOUR_MARGIN = 0.4;
@@ -41,6 +44,7 @@ public final class ActorMotion {
 	private double zoneRadius;
 	private double lastStep;
 	private Vec3 lastMove = Vec3.ZERO;
+	private Vec3 velocity = Vec3.ZERO;
 
 	public ActorMotion(Vec3 home) {
 		this.home = home;
@@ -90,6 +94,18 @@ public final class ActorMotion {
 		walking = true;
 	}
 
+	/** Its rest spot changes (its layer changed) without a new command: the step playing ends there. */
+	public void moveRest(Vec3 spot) {
+		rest = spot;
+	}
+
+	/** Shown at {@code spot} at once, with no glide: it reappears there (the second turn of Fly or Dig). */
+	public void jumpTo(Vec3 spot) {
+		shown = spot;
+		velocity = Vec3.ZERO;
+		command(spot);
+	}
+
 	/** Head back to its rest spot. */
 	public void backToRest() {
 		command(rest);
@@ -102,6 +118,7 @@ public final class ActorMotion {
 		shown = spot;
 		goal = spot;
 		idle = 0;
+		velocity = Vec3.ZERO;
 	}
 
 	/** Head for {@code spot}: a choreography's command. */
@@ -157,12 +174,25 @@ public final class ActorMotion {
 		Vec3 aim = detour(shown, goal);
 		Vec3 way = aim.subtract(shown);
 		double left = way.length();
-		if (left < ARRIVED) {
+		double max = walking ? WALK_MAX : shoved ? SHOVE_MAX : SPEED_MAX;
+		double accel = walking ? WALK_ACCEL : shoved ? SHOVE_ACCEL : ACCEL;
+		if (left < ARRIVED && velocity.length() <= accel) {
 			shown = aim;
+			velocity = Vec3.ZERO;
 		} else {
-			double step = walking ? Math.min(left, Math.max(WALK_MIN, Math.min(WALK_MAX, left * WALK_SHARE)))
-					: Math.min(left, Math.max(SPEED_MIN, Math.min(SPEED_MAX, left * (shoved ? SHOVE_SHARE : SPEED_SHARE))));
-			shown = shown.add(way.scale(step / left));
+			// The speed it may have to still stop on its goal (a detour's point is passed through, not stopped at).
+			double brake = aim.equals(goal) ? Math.sqrt(2 * accel * left) : max;
+			Vec3 wanted = left < 1.0E-9 ? Vec3.ZERO : way.scale(Math.min(max, brake) / left);
+			Vec3 change = wanted.subtract(velocity);
+			double length = change.length();
+			velocity = length <= accel ? wanted : velocity.add(change.scale(accel / length));
+			double step = velocity.length();
+			if (step >= left && aim.equals(goal)) {
+				shown = aim;
+				velocity = Vec3.ZERO;
+			} else {
+				shown = shown.add(velocity);
+			}
 		}
 		lastMove = finite(before) ? shown.subtract(before) : Vec3.ZERO;
 		lastStep = lastMove.length();
@@ -237,7 +267,7 @@ public final class ActorMotion {
 	}
 
 	private boolean watchdog() {
-		if (!finite(shown)) {
+		if (!finite(shown) || !finite(velocity)) {
 			placeAt(home);
 			return true;
 		}

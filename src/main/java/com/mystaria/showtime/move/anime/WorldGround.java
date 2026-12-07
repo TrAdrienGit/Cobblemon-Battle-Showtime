@@ -42,6 +42,26 @@ public final class WorldGround implements Ground {
 	}
 
 	@Override
+	public double headroom(int x, int z, double floorY, double upTo) {
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		int first = (int) Math.floor(floorY + 1.0E-3);
+		for (int y = first; y <= (int) Math.floor(floorY + upTo); y++) {
+			pos.set(x, y, z);
+			if (!level.isLoaded(pos)) {
+				return upTo;
+			}
+			VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+			if (!shape.isEmpty()) {
+				double bottom = y + shape.min(Direction.Axis.Y);
+				if (bottom > floorY + 1.0E-3) {
+					return Math.min(upTo, bottom - floorY);
+				}
+			}
+		}
+		return upTo;
+	}
+
+	@Override
 	public boolean water(int x, int z, double floorY) {
 		// Water has no collision shape: the floor found under it is the bed, with the water standing on it.
 		return level.getFluidState(BlockPos.containing(x + 0.5, floorY + 0.1, z + 0.5)).is(FluidTags.WATER);

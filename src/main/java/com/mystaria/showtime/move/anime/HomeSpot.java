@@ -30,14 +30,23 @@ public final class HomeSpot {
 	 * trainer touches its body; else as {@link #settle}.
 	 */
 	public static Vec3 settleSentOut(Vec3 sentOut, boolean localSide, double radius, FieldGrid grid, List<Vec3> trainers) {
+		return settleSentOut(sentOut, localSide, radius, grid, trainers, false, false);
+	}
+
+	/**
+	 * As {@link #settleSentOut(Vec3, boolean, double, FieldGrid, List)}, for a Pokémon in the air ({@code air}: any
+	 * cell of the field will do, the ground under it aside) or one that swims ({@code swims}: water cells will do).
+	 */
+	public static Vec3 settleSentOut(Vec3 sentOut, boolean localSide, double radius, FieldGrid grid, List<Vec3> trainers,
+			boolean air, boolean swims) {
 		if (!touchesTrainer(sentOut, radius, trainers) && usable(sentOut, localSide, radius, grid, List.of())) {
 			FieldGrid.Cell under = grid.cellAt(sentOut);
-			boolean airborne = under == null || Double.isNaN(under.floor()) || sentOut.y - under.floor() > AIRBORNE;
-			if (airborne || under.walkable(sentOut.y)) {
+			boolean airborne = air || under == null || Double.isNaN(under.floor()) || sentOut.y - under.floor() > AIRBORNE;
+			if (airborne || under.walkable(sentOut.y) || swims && under.water()) {
 				return sentOut;
 			}
 		}
-		return settle(sentOut, localSide, radius, grid, trainers);
+		return settle(sentOut, localSide, radius, grid, trainers, air, swims);
 	}
 
 	/** Whether a trainer stands against or inside the body of a Pokémon at {@code spot}. */
@@ -56,15 +65,22 @@ public final class HomeSpot {
 	 * the opponent (either may be null).
 	 */
 	public static Vec3 settle(Vec3 sentOut, boolean localSide, double radius, FieldGrid grid, List<Vec3> trainers) {
+		return settle(sentOut, localSide, radius, grid, trainers, false, false);
+	}
+
+	/** As {@link #settle(Vec3, boolean, double, FieldGrid, List)}, for a Pokémon in the air or one that swims. */
+	public static Vec3 settle(Vec3 sentOut, boolean localSide, double radius, FieldGrid grid, List<Vec3> trainers,
+			boolean air, boolean swims) {
 		FieldGrid.Cell under = grid.cellAt(sentOut);
 		// Nothing under it within reach, or the floor well below: sent out in the air. A floor above its feet is a wall.
-		boolean airborne = under == null || Double.isNaN(under.floor()) || sentOut.y - under.floor() > AIRBORNE;
+		boolean airborne = air || under == null || Double.isNaN(under.floor()) || sentOut.y - under.floor() > AIRBORNE;
 		double groundY = sentOut.y;
-		if (usable(sentOut, localSide, radius, grid, trainers) && (airborne || under.walkable(groundY))) {
+		if (usable(sentOut, localSide, radius, grid, trainers)
+				&& (airborne || under.walkable(groundY) || swims && under.water())) {
 			return sentOut;
 		}
 		Vec3 own = trainers.size() > (localSide ? 0 : 1) ? trainers.get(localSide ? 0 : 1) : null;
-		java.util.function.Predicate<FieldGrid.Cell> fits = c -> (airborne || c.walkable(groundY))
+		java.util.function.Predicate<FieldGrid.Cell> fits = c -> (airborne || c.walkable(groundY) || swims && c.water())
 				&& usable(spotOn(c, airborne, sentOut.y), localSide, radius, grid, trainers);
 		FieldGrid.Cell cell = own == null ? null
 				: grid.nearest(sentOut, c -> fits.test(c) && inFront(spotOn(c, airborne, sentOut.y), own, localSide, grid));

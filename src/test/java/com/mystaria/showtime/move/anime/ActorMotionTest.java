@@ -41,6 +41,44 @@ class ActorMotionTest {
 	}
 
 	@Test
+	void aGlideSpeedsUpAndBrakesWithoutAJumpOrAnOvershoot() {
+		ActorMotion motion = new ActorMotion(new Vec3(0, 64, 0));
+		Vec3 goal = new Vec3(8, 64, 0);
+		motion.command(goal);
+		double previous = 0;
+		double fastest = 0;
+		int ticks = 0;
+		while (!motion.shown().equals(goal) && ticks < 100) {
+			motion.tick();
+			double step = motion.lastStep();
+			// Never more than one tick's acceleration faster or slower than the tick before.
+			assertTrue(Math.abs(step - previous) <= ActorMotion.ACCEL + 1.0E-9 || motion.shown().equals(goal),
+					"tick " + ticks + ": " + previous + " -> " + step);
+			assertTrue(motion.shown().x <= goal.x + 1.0E-9, "overshoot at tick " + ticks);
+			fastest = Math.max(fastest, step);
+			previous = step;
+			ticks++;
+		}
+		assertEquals(goal, motion.shown());
+		assertTrue(fastest <= ActorMotion.SPEED_MAX + 1.0E-9);
+		// About a second across the field: fast, as in the anime.
+		assertTrue(ticks >= 12 && ticks <= 30, "took " + ticks + " ticks");
+	}
+
+	@Test
+	void aGlideTurnsWithoutStoppingWhenItsGoalChanges() {
+		ActorMotion motion = new ActorMotion(new Vec3(0, 64, 0));
+		motion.command(new Vec3(8, 64, 0));
+		for (int i = 0; i < 8; i++) {
+			motion.tick();
+		}
+		double before = motion.lastStep();
+		motion.command(new Vec3(4, 64, 6));
+		motion.tick();
+		assertTrue(motion.lastStep() > before - 2 * ActorMotion.ACCEL, "it went from " + before + " to " + motion.lastStep());
+	}
+
+	@Test
 	void aPositionThatIsNotANumberSnapsHome() {
 		ActorMotion motion = new ActorMotion(HOME);
 		motion.force(new Vec3(Double.NaN, 64, 0));

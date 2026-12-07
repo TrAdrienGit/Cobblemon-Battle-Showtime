@@ -99,6 +99,87 @@ class FieldTest {
 		assertEquals(new Vec3(0.5, 64, 1.5), HomeSpot.settle(LOCAL, true, 0.5, grid, TRAINERS));
 	}
 
+	/** An arena: flat floor at 64 between x -3 and 13 and z -3 and 3, a step up beyond it, a roof over x 7..8. */
+	private static final class Arena implements Ground {
+		final java.util.Map<Long, Double> floors = new java.util.HashMap<>();
+
+		@Override
+		public double floor(int x, int z, double nearY) {
+			Double set = floors.get(FakeGround.key(x, z));
+			if (set != null) {
+				return set;
+			}
+			return x >= -3 && x <= 13 && z >= -3 && z <= 3 ? 64 : 65;
+		}
+
+		@Override
+		public boolean water(int x, int z, double floorY) {
+			return false;
+		}
+
+		@Override
+		public double headroom(int x, int z, double floorY, double upTo) {
+			return x >= 7 && x <= 8 ? 1.0 : upTo;
+		}
+	}
+
+	@Test
+	void theSurveyKeepsTheFlatGroundBetweenTheWallsAndUnderNoLowRoof() {
+		BattleField field = BattleField.between(LOCAL, OPPONENT, null, null);
+		Arena arena = new Arena();
+		// A slab joins the floor; a block-high stair of the stands doesn't.
+		arena.floors.put(FakeGround.key(2, 4), 64.5);
+		FieldGrid grid = FieldGrid.build(field, 12, 8, 64, arena);
+		int kept = grid.keepConnected(List.of(LOCAL, OPPONENT), 64, 1.5);
+		assertTrue(kept < grid.size());
+		assertTrue(grid.inside(new Vec3(0.5, 64, 2.5)));
+		assertTrue(grid.inside(new Vec3(2.5, 64.5, 4.5)));
+		// The stands beyond the floor.
+		assertFalse(grid.inside(new Vec3(0.5, 65, 5.5)));
+		assertFalse(grid.inside(new Vec3(-5.5, 65, 0.5)));
+		// Under the low roof: out, though it lies between the two Pokémon (they still meet round it through nothing:
+		// here the roof cuts the field, so the opponent's side is joined from its own seed).
+		assertFalse(grid.inside(new Vec3(7.5, 64, 0.5)));
+		assertTrue(grid.inside(OPPONENT));
+		// A home spot asked for on the stands comes back onto the floor.
+		Vec3 settled = HomeSpot.settle(new Vec3(0.5, 65, 6.5), true, 0.5, grid, TRAINERS);
+		assertTrue(grid.inside(settled), "settled at " + settled);
+	}
+
+	@Test
+	void aSurveyThatKeepsAlmostNothingKeepsTheWholeRectangle() {
+		BattleField field = BattleField.between(LOCAL, OPPONENT, null, null);
+		FakeGround ground = new FakeGround();
+		FieldGrid grid = FieldGrid.build(field, 12, 8, 64, ground);
+		// Sent out on the wrong height: nothing near it is flat with the ground asked for.
+		int kept = grid.keepConnected(List.of(LOCAL), 70, 1.5);
+		assertEquals(grid.size(), kept);
+		assertTrue(grid.inside(new Vec3(0.5, 64, 6.5)));
+	}
+
+	@Test
+	void theFieldIsSizedFromTheTrainersAndTheBiggestPokemon() {
+		assertTrue(FieldGrid.halfWidth(20, 1) > FieldGrid.halfWidth(10, 1));
+		assertTrue(FieldGrid.halfWidth(10, 4) > FieldGrid.halfWidth(10, 1));
+		assertEquals(12, FieldGrid.halfWidth(100, 4), 1.0E-9);
+		assertEquals(5, FieldGrid.halfWidth(2, 0.5), 1.0E-9);
+		assertTrue(FieldGrid.halfLength(30, 10, 1) >= 15);
+		assertTrue(FieldGrid.halfLength(8, 10, 3) >= 10 / 2.0 + 3);
+	}
+
+	@Test
+	void waterIsHomeForASwimmerAndAHoleIsNothingToAFlyer() {
+		FakeGround ground = new FakeGround();
+		ground.water.add(FakeGround.key(0, 0));
+		ground.holes.add(FakeGround.key(10, 0));
+		FieldGrid grid = grid(ground);
+		assertEquals(LOCAL, HomeSpot.settle(LOCAL, true, 0.5, grid, TRAINERS, false, true));
+		assertEquals(LOCAL, HomeSpot.settleSentOut(LOCAL, true, 0.5, grid, TRAINERS, false, true));
+		assertEquals(OPPONENT, HomeSpot.settle(OPPONENT, false, 0.5, grid, TRAINERS, true, false));
+		// A walker still goes round the water.
+		assertFalse(HomeSpot.settle(LOCAL, true, 0.5, grid, TRAINERS).equals(LOCAL));
+	}
+
 	@Test
 	void waterAndWallsAreNoPlaceForAWalker() {
 		FakeGround ground = new FakeGround();

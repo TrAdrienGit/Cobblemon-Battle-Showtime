@@ -69,7 +69,10 @@ final class BattleCameraV2 {
 	private static int lastChoosing = -1;
 	private static boolean cut = true;
 
-	/** A move being filmed: its target, and when its hit landed (0: not yet). */
+	/** A move being filmed: its user and target, and when its hit landed (0: not yet). */
+	private static String actionUserPnx;
+	/** The side of the line between the two the V3 films a move from, kept from the windup to the impact (180° rule). */
+	private static int actionSide = 1;
 	private static Entity actionTarget;
 	private static String actionTargetPnx;
 	private static long actionStart;
@@ -101,6 +104,8 @@ final class BattleCameraV2 {
 		shot = null;
 		holdUntil = 0;
 		anchorLocal = null;
+		anchorLocalMon = null;
+		anchorOpponentMon = null;
 		anchorOpponent = null;
 		eye = null;
 		look = null;
@@ -131,10 +136,19 @@ final class BattleCameraV2 {
 			return;
 		}
 		actionTargetPnx = target;
+		actionUserPnx = user;
 		actionTarget = stage.pokemonAt(target);
 		actionStart = now;
 		hitAt = 0;
 		impactShown = false;
+		if (BattleCameraV3.active()) {
+			// V3: from the side of the line between the two, following them as they move (plan §9).
+			int s = RANDOM.nextBoolean() ? 1 : -1;
+			actionSide = s;
+			cutTo(pick(List.of(() -> sideTwoShot(stage, user, target, s), () -> sideTwoShot(stage, user, target, -s),
+					() -> windupWide(stage, user, target, s))), WINDUP_MAX + IMPACT_HOLD, now);
+			return;
+		}
 		cutTo(pick(List.of(() -> windup(stage, user, target, 1), () -> windup(stage, user, target, -1),
 				() -> windupWide(stage, user, target, 1), () -> windupWide(stage, user, target, -1))), WINDUP_MAX + IMPACT_HOLD, now);
 	}
@@ -265,7 +279,12 @@ final class BattleCameraV2 {
 			if (hit || since >= WINDUP_MAX * 1000) {
 				impactShown = true;
 				Entity target = actionTarget != null && !actionTarget.isRemoved() ? actionTarget : stage.pokemonAt(actionTargetPnx);
-				if (target != null) {
+				Entity user = actionUserPnx == null ? null : stage.pokemonAt(actionUserPnx);
+				if (target != null && BattleCameraV3.active() && user != null && user != target) {
+					int s = actionSide;
+					cutTo(pick(List.of(() -> impactSide(target, user, s), () -> impactSide(target, user, -s),
+							() -> impactWide(target, s))), IMPACT_HOLD, now);
+				} else if (target != null) {
 					cutTo(pick(List.of(() -> impact(target, 1), () -> impact(target, -1), () -> impactWide(target, 1),
 							() -> impactWide(target, -1))), IMPACT_HOLD, now);
 				}
@@ -276,7 +295,12 @@ final class BattleCameraV2 {
 		}
 		Frame frame = shot.frame(field, (now - shotStart) / 1000f);
 		Vec3 wantedLook = frame.look();
-		Vec3 wantedEye = springArm(level, field, frame.eye(), wantedLook);
+		Vec3 wantedEye = frame.eye();
+		if (BattleCameraV3.active()) {
+			// The Pokémon move about: the camera never ends inside one (2026-12-07, it filmed from inside them).
+			wantedEye = outOfBodies(bodies(stage), wantedEye, wantedLook);
+		}
+		wantedEye = springArm(level, field, wantedEye, wantedLook);
 		if (cut || eye == null) {
 			eye = wantedEye;
 			look = wantedLook;
@@ -450,6 +474,59 @@ final class BattleCameraV2 {
 		};
 	}
 
+	/**
+	 * V3: a move between two Pokémon filmed from the side of the line between them, both in frame, the user a little
+	 * nearer; it follows them as they close in (a dash) or part (a back-off), so it never has to cut.
+	 */
+	private static Shot sideTwoShot(BattleStage stage, String userPnx, String targetPnx, int sideSign) {
+		return (f, t) -> {
+			Entity user = stage.pokemonAt(userPnx);
+			Entity target = stage.pokemonAt(targetPnx);
+			if (user == null || target == null) {
+				return fallback(f);
+			}
+			// Out of sight (Fly, Dig): filmed where it took off from, not up in the sky.
+			boolean hidden = com.mystaria.showtime.move.anime.Choreographer.hidden(user);
+			Vec3 from = hidden ? user.position() : ShownPosition.feet(user);
+			Vec3 to = ShownPosition.feet(target);
+			Vec3 forward = horizontal(to.subtract(from));
+			Vec3 right = new Vec3(-forward.z, 0, forward.x);
+			double gap = Math.hypot(to.x - from.x, to.z - from.z);
+			double size = Math.max(size(user), size(target));
+			double distance = 2.8 + gap * 0.55 + size * 0.9;
+			Vec3 mid = from.lerp(to, 0.45);
+			Vec3 eye = mid.add(right.scale(sideSign * distance)).subtract(forward.scale(0.6 + gap * 0.1 - t * 0.15))
+					.add(0, 1.0 + size * 0.35, 0);
+			Vec3 a = hidden ? from.add(0, user.getBbHeight() * 0.5, 0) : ShownPosition.centre(user);
+			Vec3 b = ShownPosition.centre(target);
+			return new Frame(eye, a.lerp(b, 0.5), List.of(a, b));
+		};
+	}
+
+	/**
+	 * V3: the hit, from the side of the line between the target and its attacker (never along it: the attacker may
+	 * stand right there after a dash), on the same side as the move's first shot, the attacker at the frame's edge.
+	 */
+	private static Shot impactSide(Entity target, Entity attacker, int sideSign) {
+		return (f, t) -> {
+			if (target.isRemoved()) {
+				return fallback(f);
+			}
+			Vec3 at = ShownPosition.feet(target);
+			Vec3 other = attacker.isRemoved() ? (at.distanceToSqr(f.local()) < at.distanceToSqr(f.opponent()) ? f.opponent() : f.local())
+					: ShownPosition.feet(attacker);
+			double size = size(target);
+			Vec3 forward = horizontal(other.subtract(at));
+			Vec3 right = new Vec3(-forward.z, 0, forward.x);
+			double distance = 2.3 + size * 1.5;
+			Vec3 eye = at.add(right.scale(sideSign * (distance + t * 0.2))).add(forward.scale(distance * 0.35))
+					.add(0, 0.5 + size * 0.4, 0);
+			Vec3 aim = ShownPosition.centre(target);
+			Vec3 look = attacker.isRemoved() ? aim : aim.lerp(ShownPosition.centre(attacker), 0.25);
+			return new Frame(eye, look, List.of(aim));
+		};
+	}
+
 	/** A move on itself: from the front, a slow push-in. */
 	private static Shot selfShot(BattleStage stage, String pnx, int sideSign) {
 		return portrait(() -> stage.pokemonAt(pnx), sideSign, 0.85);
@@ -559,6 +636,14 @@ final class BattleCameraV2 {
 			if (inside(level, frame.eye())) {
 				score += 4;
 			}
+			BattleStage stage = BattleCameraDirector.stage();
+			if (BattleCameraV3.active() && stage != null) {
+				for (net.minecraft.world.phys.AABB body : bodies(stage)) {
+					if (body.contains(frame.eye())) {
+						score += 4;
+					}
+				}
+			}
 			for (net.minecraft.world.phys.AABB box : people) {
 				if (box.inflate(0.4).contains(frame.eye())) {
 					score += 4;
@@ -653,25 +738,86 @@ final class BattleCameraV2 {
 	private static BattleField field(BattleStage stage, float partialTick, double dt) {
 		Entity localMon = stage.activePokemon(true);
 		Entity opponentMon = stage.activePokemon(false);
-		// The middle of each side's active Pokémon: both of them in doubles.
-		Vec3 local = stage.sidePosition(true, partialTick);
-		Vec3 opponent = stage.sidePosition(false, partialTick);
+		// The middle of each side's active Pokémon (both of them in doubles), where they are shown.
+		Vec3 local = shownSide(stage, true, partialTick);
+		Vec3 opponent = shownSide(stage, false, partialTick);
 		if (local == null || opponent == null) {
 			return null;
 		}
-		anchorLocal = follow(anchorLocal, local, dt);
-		anchorOpponent = follow(anchorOpponent, opponent, dt);
+		boolean v3 = BattleCameraV3.active();
+		anchorLocal = follow(anchorLocal, local, dt, v3 ? localMon != anchorLocalMon : anchorLocal != null && anchorLocal.distanceToSqr(local) > 16);
+		anchorOpponent = follow(anchorOpponent, opponent, dt,
+				v3 ? opponentMon != anchorOpponentMon : anchorOpponent != null && anchorOpponent.distanceToSqr(opponent) > 16);
+		anchorLocalMon = localMon;
+		anchorOpponentMon = opponentMon;
 		Vec3 axis = horizontal(anchorOpponent.subtract(anchorLocal));
 		Vec3 side = new Vec3(-axis.z, 0, axis.x);
 		return new BattleField(anchorLocal, anchorOpponent, anchorLocal.add(anchorOpponent).scale(0.5), axis, side,
 				Math.sqrt(anchorLocal.distanceToSqr(anchorOpponent)), localMon, opponentMon);
 	}
 
-	private static Vec3 follow(Vec3 anchor, Vec3 target, double dt) {
-		if (anchor == null || anchor.distanceToSqr(target) > 16) {
+	/**
+	 * An anchor following its side slowly; {@code snap}: it jumps there (a switch). V2 snapped on any jump of more than
+	 * 4 blocks, which in V3 is just a dash: there, only a new Pokémon snaps it (the camera jerked, 2026-12-07).
+	 */
+	private static Vec3 follow(Vec3 anchor, Vec3 target, double dt, boolean snap) {
+		if (anchor == null || snap) {
 			return target;
 		}
 		return anchor.lerp(target, 1 - Math.exp(-dt / ANCHOR_TAU));
+	}
+
+	private static Entity anchorLocalMon;
+	private static Entity anchorOpponentMon;
+
+	/** Where a side's Pokémon are shown (their middle in doubles); the trainer's spot when none is out. */
+	private static Vec3 shownSide(BattleStage stage, boolean local, float partialTick) {
+		List<Entity> active = stage.activePokemons(local);
+		if (active.isEmpty()) {
+			return stage.sidePosition(local, partialTick);
+		}
+		Vec3 sum = Vec3.ZERO;
+		for (Entity entity : active) {
+			sum = sum.add(ShownPosition.feet(entity, partialTick));
+		}
+		return sum.scale(1.0 / active.size());
+	}
+
+	/** The battling Pokémon's bodies where they are shown, a little wider than their boxes (models overhang them). */
+	private static List<net.minecraft.world.phys.AABB> bodies(BattleStage stage) {
+		List<net.minecraft.world.phys.AABB> boxes = new ArrayList<>();
+		for (boolean local : new boolean[] {true, false}) {
+			for (Entity entity : stage.activePokemons(local)) {
+				if (entity != null && !entity.isRemoved() && !com.mystaria.showtime.move.anime.Choreographer.hidden(entity)) {
+					boxes.add(ShownPosition.box(entity).inflate(0.45 + 0.15 * size(entity)));
+				}
+			}
+		}
+		return boxes;
+	}
+
+	/**
+	 * An eye inside a Pokémon's body backs away along its line of sight until it is out of every body, at most a few
+	 * blocks; the eye's spring makes it a glide, not a jump.
+	 */
+	static Vec3 outOfBodies(List<net.minecraft.world.phys.AABB> bodies, Vec3 eye, Vec3 look) {
+		Vec3 toward = eye.subtract(look);
+		double length = toward.length();
+		if (length < 1.0E-3) {
+			return eye;
+		}
+		Vec3 dir = toward.scale(1 / length);
+		for (double extra = 0; extra <= 6; extra += 0.25) {
+			Vec3 at = look.add(dir.scale(length + extra));
+			boolean inside = false;
+			for (net.minecraft.world.phys.AABB body : bodies) {
+				inside |= body.contains(at);
+			}
+			if (!inside) {
+				return at;
+			}
+		}
+		return eye;
 	}
 
 	/** A critically damped spring (as game engines' SmoothDamp): returns the new value and velocity. */

@@ -1,6 +1,25 @@
 # Anime-style movement: plan
 
-Status: **step 3 done and checked in game** (2026-12-07); next: step 4. every row of §8 is played from the move's
+Status: **step 3 done and checked in game** (2026-12-07); **step 4 done and checked in game** (2026-12-07):
+a Pokémon Cobblemon makes fly, or with Levitate in its ability pool, rests at a height by its size (1.5, 2.5 or 3.5
+blocks above its ground) with a slow bob, hovering, flying on its way; a swimmer that can't walk may rest on water.
+`AirLayer` keeps each Pokémon's layer: Roost lands it until its next move, Smack Down, Thousand Arrows and Ingrain until
+it is switched out, Gravity everyone for ten moves; Magnet Rise lifts its user for five of its moves, Telekinesis its
+target for three. Contact across layers: a ground attacker leaps in an arc (a flyer above its reach, its height × 1.5
++ 1, swoops down to meet it), a flyer dives onto a ground target; both go back to their distance at their own layer
+after the hit, never engaged across layers. Fly, Bounce and Sky Drop rise 14 blocks out of the frame, Dig and Dive sink
+3 blocks, Phantom Force and Shadow Force fade at once; hidden until the second turn, they reappear above, under or
+beside the target and strike (the first turn draws only the move's gathering layers). A knocked-out flyer falls to the
+ground under it.
+After the first video of step 4 (2026-12-07): the layer is read once the Pokémon has landed (on its first ticks the
+client did not know its species: every Pokémon walked), from Cobblemon's data or a hovering pose; the glide now speeds
+up and brakes (top 0.6 block a tick, 0.12 more a tick) instead of setting off at full speed; the field is **surveyed**
+when it is built: sized from the trainers' distance and the bigger Pokémon, then cut down to the flat ground joined to
+the sent-out spots (steps of at most 0.6 block, at most 0.6 above a sent-out floor, room under any ceiling), so walls,
+stands and lava are left out, and knock-backs and blows stay on it. **Step 5 brought forward** and checked in game with
+them (2026-12-07): the camera's anchors follow where the Pokémon are shown and snap only on a switch, a move is
+filmed from the side of the line between user and target and its hit from the same side, and the eye backs out of any
+Pokémon's body. Next: step 6. Step 3: every row of §8 is played from the move's
 category and its tags in `choreography.json` (`MovePlan`): a physical move from afar or a status move on the opponent
 steps forward (1.5 blocks, keeping 4 from it); a special move plants; a move on itself hops in place; Protect and
 Substitute go home first; a two-turn move goes home on its first use and fires as its kind on the next (`ChargeTurns`: Cobblemon sends the

@@ -13,7 +13,8 @@ features.md.
    removed `/showtime preview move` (its code was deleted on 2026-11-10: `MoveEffects.create` and a fixed target
    point ahead of the player are enough to rebuild it).
 3. **Anime-style movement and a V3 camera.** The Pokémon travel across the field with their moves (dash, leap, recoil),
-   singles first, through a new "anime" camera. Plan agreed, not started: [anime-movement-plan.md](anime-movement-plan.md).
+   singles first, through a new "anime" camera. Steps 0 to 5 done (2026-12-07); left: battles seen from afar and
+   spectators (6), doubles (7): [anime-movement-plan.md](anime-movement-plan.md).
 4. **Release on Modrinth and CurseForge.** Everything is ready in `Documentation/publication/`; gallery to record.
 
 ## Later

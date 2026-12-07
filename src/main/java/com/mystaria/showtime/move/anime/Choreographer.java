@@ -27,13 +27,6 @@ public final class Choreographer {
 
 	/** Ticks a Pokémon is left to land after it appears before its home spot is taken (the ball's opening, a fall). */
 	static final int SETTLE_TICKS = 20;
-	/**
-	 * Field size round its middle: beyond the gap between the homes along the axis, and across at least, or a share of
-	 * the gap. Raised after the first in-game check (2026-12-07): the field looked small.
-	 */
-	private static final double FIELD_MARGIN = 6;
-	private static final double FIELD_MIN_HALF_WIDTH = 8;
-	private static final double FIELD_WIDTH_SHARE = 0.75;
 	/** Shown farther than this from its entity, the model is turned to its opponent on this client. */
 	private static final double FACING_AWAY = 0.3;
 	/** Backing off: this far from the opponent, a share of the gap between the homes, never closer than the minimum. */
@@ -55,6 +48,19 @@ public final class Choreographer {
 	static final double STEP_KEEP = 4;
 	/** Ticks after a move at range began before a pivot heads home, or a Roar blows its target away. */
 	static final int AFTER_MOVE = 15;
+	/** A ground Pokémon leaps up to a flyer this high at most: a share of its own height, plus a jump. */
+	static final double LEAP_SHARE = 1.5;
+	static final double LEAP_EXTRA = 1;
+	/** How far over its own path's top a leap's arc rises. */
+	static final double LEAP_ARC = 1;
+	/** Fly, Bounce: this far up out of the frame. Dig, Dive: this far down out of sight. */
+	static final double FLY_UP = 14;
+	static final double DIG_DOWN = 3;
+	/** The second turn of Fly comes down from this high above its target, Phantom Force from this far beside it. */
+	static final double SWOOP_FROM = 7;
+	static final double FADE_BESIDE = 1.5;
+	/** Hidden this long at most (a second turn that never came): it comes back to its rest spot. */
+	static final int HIDDEN_LIMIT = 1200;
 	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("cobblemon_battle_showtime");
 	/** When the last battle message naming a move came: the timings below are measured from it (plan §10, step 2). */
 	private static long messageAt;
@@ -81,13 +87,64 @@ public final class Choreographer {
 		/** The yaw it is drawn with, this tick and the last; NaN until it is first set. */
 		float yaw = Float.NaN;
 		float previousYaw;
+		/** In the air or on the ground (plan §7), and the layer it was shown in last. */
+		AirLayer layer = new AirLayer(false);
+		boolean wasInAir;
+		/** Cobblemon makes it fly: drawn hovering, flying while it moves. A levitating one keeps its own poses. */
+		boolean flies;
+		/** It swims and can't walk: water cells are its ground. */
+		boolean swims;
+		/** Out of sight between the two turns of Fly, Dig or Phantom Force. */
+		boolean hidden;
+		int hiddenAge;
+		/** The move it used last: Smack Down's hit grounds its target. */
+		String lastMove;
+		/** The floor under its sent-out spot, for a spot of the field with no floor found. */
+		double ground;
 
 		Actor(Battle battle, Entity entity, boolean local) {
 			this.battle = battle;
 			this.entity = entity;
 			this.local = local;
 			this.sentOut = entity.position();
+			this.ground = sentOut.y;
 			this.motion = new ActorMotion(sentOut);
+		}
+
+		/**
+		 * Its layer, from what Cobblemon says of its species: read once it has landed, since on its first ticks the
+		 * client may not know its species yet (every Pokémon was taken for a walker, 2026-12-07).
+		 */
+		void classify() {
+			boolean canFly = false;
+			boolean levitates = false;
+			boolean canSwim = false;
+			boolean canWalk = true;
+			if (entity instanceof com.cobblemon.mod.common.entity.pokemon.PokemonEntity pokemon) {
+				try {
+					var moving = pokemon.getBehaviour().getMoving();
+					canFly = moving.getFly().getCanFly();
+					canSwim = moving.getSwim().getCanSwimInWater();
+					canWalk = moving.getWalk().getCanWalk();
+					// Also hovering or flying as the server poses it: a flyer, whatever the data says.
+					var pose = pokemon.getEntityData().get(com.cobblemon.mod.common.entity.pokemon.PokemonEntity.getPOSE_TYPE());
+					canFly |= pose == com.cobblemon.mod.common.entity.PoseType.HOVER
+							|| pose == com.cobblemon.mod.common.entity.PoseType.FLY;
+					for (var ability : pokemon.getForm().getAbilities()) {
+						levitates |= "levitate".equals(ability.getTemplate().getName());
+					}
+				} catch (RuntimeException e) {
+					// A form without behaviour data: a walker, as before.
+				}
+			}
+			this.flies = canFly;
+			this.swims = canSwim && !canWalk;
+			this.layer = new AirLayer(canFly || levitates);
+			this.wasInAir = layer.inAir();
+			String species = entity instanceof com.cobblemon.mod.common.entity.pokemon.PokemonEntity pokemon
+					? pokemon.getPokemon().getSpecies().getName() : "?";
+			LOG.info("[Showtime anime] {} {} sent out: {}", local ? "local" : "opponent", species,
+					layer.inAir() ? (canFly ? "flies" : "levitates") : swims ? "swims" : "walks");
 		}
 	}
 
@@ -217,6 +274,9 @@ public final class Choreographer {
 				actor.sentOut = actor.entity.position();
 				actor.motion.placeAt(actor.sentOut);
 				settling = true;
+				if (actor.age == SETTLE_TICKS) {
+					actor.classify();
+				}
 			}
 		}
 		List<Vec3> trainers = new ArrayList<>(2);
@@ -239,7 +299,7 @@ public final class Choreographer {
 					Vec3 rest = actor.motion.rest();
 					if (!rest.equals(actor.motion.home()) && !HomeSpot.clearOfTrainers(rest, radius(actor), trainers)) {
 						// A trainer walked onto where it rests away from home: it rests on the nearest good spot instead.
-						actor.motion.restAt(HomeSpot.settle(rest, actor.local, radius(actor), battle.grid, trainers));
+						actor.motion.restAt(settle(actor, rest));
 					}
 				}
 			}
@@ -262,9 +322,18 @@ public final class Choreographer {
 				actor.step = null;
 				ended(actor, ended);
 			}
+			if (actor.hidden && ++actor.hiddenAge > HIDDEN_LIMIT) {
+				// Its second turn never came: back from out of sight to where it rests.
+				unhide(actor);
+				actor.motion.restAt(atLayer(actor, actor.motion.home()));
+			}
 			actor.motion.avoid(trainers, HomeSpot.SAFE_RADIUS + radius(actor));
 			actor.motion.tick();
-			movement.set(actor.entity, actor.motion.shown().subtract(actor.entity.position()));
+			Vec3 offset = actor.motion.shown().subtract(actor.entity.position());
+			if (actor.layer.inAir() && !actor.fainted && !actor.hidden) {
+				offset = offset.add(0, AirLayer.bob(actor.entity.tickCount, actor.entity.getUUID().hashCode()), 0);
+			}
+			movement.set(actor.entity, offset);
 			BY_ENTITY.put(actor.entity, actor);
 		}
 		for (Actor actor : actors) {
@@ -280,6 +349,11 @@ public final class Choreographer {
 			battle.grid = null;
 		}
 		return actor;
+	}
+
+	/** A Pokémon's size: its height or its width, the bigger. */
+	private static double size(Entity entity) {
+		return Math.max(entity.getBbHeight(), entity.getBbWidth());
 	}
 
 	private static double radius(Actor actor) {
@@ -300,8 +374,99 @@ public final class Choreographer {
 
 	private static void settleHome(FieldGrid grid, Actor actor, List<Vec3> trainers) {
 		double radius = radius(actor);
+		FieldGrid.Cell under = grid.cellAt(actor.sentOut);
+		if (under != null && !Double.isNaN(under.floor()) && !under.water()) {
+			actor.ground = under.floor();
+		}
 		actor.blockedByTrainer = HomeSpot.touchesTrainer(actor.sentOut, radius, trainers);
-		actor.motion.moveHome(HomeSpot.settleSentOut(actor.sentOut, actor.local, radius, grid, trainers));
+		actor.motion.moveHome(atLayer(actor, HomeSpot.settleSentOut(actor.sentOut, actor.local, radius, grid, trainers,
+				actor.layer.inAir(), actor.swims)));
+	}
+
+	/** The ground under a spot: its cell's floor; on water, or with no floor found, the height it was sent out at. */
+	private static double groundAt(Actor actor, Vec3 spot) {
+		FieldGrid grid = actor.battle.grid;
+		FieldGrid.Cell cell = grid == null ? null : grid.cellAt(spot);
+		if (cell == null || Double.isNaN(cell.floor())) {
+			return actor.ground;
+		}
+		// A water cell's floor is its bed: a swimmer stays at the height it was put in the water.
+		return cell.water() ? Math.max(cell.floor(), actor.sentOut.y) : cell.floor();
+	}
+
+	/**
+	 * A spot at the actor's layer: in the air, its flying height above the ground there; on the ground, brought down
+	 * when it was left in the air (a leap, a landing), else kept.
+	 */
+	private static Vec3 atLayer(Actor actor, Vec3 spot) {
+		double ground = groundAt(actor, spot);
+		FieldGrid.Cell cell = actor.battle.grid == null ? null : actor.battle.grid.cellAt(spot);
+		if (actor.layer.inAir()) {
+			double height = AirLayer.height(actor.entity.getBbHeight());
+			if (cell != null) {
+				// Under a ceiling it flies lower, never into it.
+				height = Math.min(height, Math.max(0.3, cell.headroom() - actor.entity.getBbHeight() - 0.3));
+			}
+			return new Vec3(spot.x, ground + height, spot.z);
+		}
+		boolean water = cell != null && cell.water();
+		return water || spot.y - ground > HomeSpot.AIRBORNE ? new Vec3(spot.x, ground, spot.z) : spot;
+	}
+
+	/** A knock-back's spot, shortened when it would leave the field (a wall, the stands): it then barely moves. */
+	private static Vec3 withinField(Actor actor, Vec3 spot) {
+		FieldGrid grid = actor.battle.grid;
+		Vec3 shown = actor.motion.shown();
+		if (grid == null || grid.inside(spot)) {
+			return spot;
+		}
+		Vec3 half = shown.lerp(spot, 0.5);
+		return grid.inside(half) ? half : new Vec3(shown.x, spot.y, shown.z);
+	}
+
+	/** A spot checked against the field (plan §5) for this actor, at its layer. */
+	private static Vec3 settle(Actor actor, Vec3 spot) {
+		FieldGrid grid = actor.battle.grid;
+		Vec3 layered = atLayer(actor, spot);
+		if (grid == null) {
+			return layered;
+		}
+		return atLayer(actor, HomeSpot.settle(layered, actor.local, radius(actor), grid, actor.battle.trainers,
+				actor.layer.inAir(), actor.swims));
+	}
+
+	/**
+	 * After a move that may have changed an actor's layer (Roost, Smack Down, Gravity...): its home and rest spot move
+	 * to the new layer, and, at rest, it lands or takes off at once; a step playing ends at the new rest spot.
+	 */
+	private static void relayer(Actor actor) {
+		boolean air = actor.layer.inAir();
+		if (air == actor.wasInAir || actor.fainted) {
+			return;
+		}
+		actor.wasInAir = air;
+		actor.engaged = false;
+		LOG.info("[Showtime anime] {} {}", actor.local ? "local" : "opponent", air ? "takes off" : "lands");
+		actor.motion.moveHome(atLayer(actor, actor.motion.home()));
+		if (actor.hidden) {
+			return;
+		}
+		Vec3 rest = atLayer(actor, actor.motion.rest());
+		actor.motion.moveRest(rest);
+		if (actor.step == null) {
+			play(actor, new Step.BackOff(rest));
+		}
+	}
+
+	private static void relayerAll(Battle battle) {
+		for (Actor each : battle.actors.values()) {
+			relayer(each);
+		}
+	}
+
+	private static void unhide(Actor actor) {
+		actor.hidden = false;
+		actor.hiddenAge = 0;
 	}
 
 	/**
@@ -315,10 +480,22 @@ public final class Choreographer {
 			battle.grid = null;
 			return;
 		}
-		double halfLength = field.gap() / 2 + FIELD_MARGIN;
-		double halfWidth = Math.max(FIELD_MIN_HALF_WIDTH, field.gap() * FIELD_WIDTH_SHARE);
+		// The survey (2026-12-07): sized from the battle, then cut down to the flat ground the Pokémon stand on.
+		Vec3 localTrainer = trainers.get(0);
+		Vec3 opponentTrainer = trainers.get(1);
+		double trainerGap = localTrainer != null && opponentTrainer != null
+				? Math.hypot(localTrainer.x - opponentTrainer.x, localTrainer.z - opponentTrainer.z) : field.gap();
+		double biggest = Math.max(size(local.entity), size(opponent.entity));
+		double halfLength = FieldGrid.halfLength(trainerGap, field.gap(), biggest);
+		double halfWidth = FieldGrid.halfWidth(trainerGap, biggest);
 		double groundY = Math.min(local.sentOut.y, opponent.sentOut.y);
-		battle.grid = FieldGrid.build(field, halfLength, halfWidth, groundY, new WorldGround(mc.level));
+		FieldGrid grid = FieldGrid.build(field, halfLength, halfWidth, groundY, new WorldGround(mc.level));
+		double tallest = Math.max(local.entity.getBbHeight(), opponent.entity.getBbHeight());
+		int kept = grid.keepConnected(List.of(local.sentOut, opponent.sentOut), groundY, Math.min(3, Math.max(1.5, tallest)));
+		LOG.info("[Showtime anime] field surveyed: trainers {} apart, Pokémon {} apart, biggest {}, {} x {} blocks, {} of {} cells kept",
+				String.format("%.1f", trainerGap), String.format("%.1f", field.gap()), String.format("%.1f", biggest),
+				String.format("%.0f", halfLength * 2), String.format("%.0f", halfWidth * 2), kept, grid.size());
+		battle.grid = grid;
 		battle.field = field;
 		for (Actor actor : List.of(local, opponent)) {
 			settleHome(battle.grid, actor, trainers);
@@ -370,6 +547,28 @@ public final class Choreographer {
 		Actor target = BY_ENTITY.get(actor.opponent);
 		java.util.Set<String> tags = MovePlan.tags(move);
 		MovePlan.Kind kind = MovePlan.kind(category, tags);
+		actor.lastMove = move;
+		// The layers first (plan §7): Gravity wears off, Roost lands its user, Magnet Rise lifts it...
+		for (Actor each : actor.battle.actors.values()) {
+			each.layer.anyMove();
+			if ("gravity".equals(move)) {
+				each.layer.gravity();
+			}
+		}
+		actor.layer.ownMove(move);
+		if (target != null) {
+			target.layer.targetedBy(move);
+		}
+		String way = AirLayer.semiWay(move);
+		if (actor.hidden && way == null) {
+			// Another move while out of sight (made to switch moves): back where it rests.
+			unhide(actor);
+			actor.motion.restAt(atLayer(actor, actor.motion.home()));
+		}
+		relayerAll(actor.battle);
+		if (way != null) {
+			return semi(actor, target, move, way, tags);
+		}
 		if (kind == MovePlan.Kind.CHARGE) {
 			if (ChargeTurns.charging(user, move, user.level().getGameTime())) {
 				// First turn: it charges at home.
@@ -402,10 +601,7 @@ public final class Choreographer {
 				if (target == null) {
 					return false;
 				}
-				Vec3 contact = Step.contactSpot(actor.motion.shown(), target.motion.shown(), radius(actor), radius(target),
-						Step.sideFor(move));
-				play(actor, new Step.Dash(contact, tags.contains("priority"), tags.contains("pivot"), tags.contains("recoil"),
-						tags.contains("force")));
+				dash(actor, target, move, tags, tags.contains("priority"));
 				return true;
 			}
 			case STEP -> {
@@ -416,11 +612,7 @@ public final class Choreographer {
 				}
 				Vec3 spot = Step.forwardSpot(actor.motion.shown(), target.motion.shown(), STEP_FORWARD,
 						STEP_KEEP + radius(actor) + radius(target));
-				FieldGrid grid = actor.battle.grid;
-				if (grid != null) {
-					spot = HomeSpot.settle(spot, actor.local, radius(actor), grid, actor.battle.trainers);
-				}
-				play(actor, new Step.BackOff(spot));
+				play(actor, new Step.BackOff(settle(actor, spot)));
 				return true;
 			}
 			case PLANT, SELF -> {
@@ -431,6 +623,78 @@ public final class Choreographer {
 				return false;
 			}
 		}
+	}
+
+	/**
+	 * A physical dash to contact (plan §7, §8). Between the ground and the air: a ground attacker leaps in an arc to a
+	 * flyer (a flyer too high for its leap swoops down to meet it), a flyer dives onto a ground target; either goes back
+	 * to its distance after the hit, never staying in contact across layers.
+	 */
+	private static void dash(Actor actor, Actor target, String move, java.util.Set<String> tags, boolean fast) {
+		Vec3 contact = Step.contactSpot(actor.motion.shown(), target.motion.shown(), radius(actor), radius(target),
+				Step.sideFor(move));
+		boolean userAir = actor.layer.inAir();
+		boolean targetAir = target.layer.inAir() && !target.hidden;
+		Vec3 via = null;
+		if (!userAir && targetAir) {
+			double ground = groundAt(actor, actor.motion.shown());
+			double reach = ground + actor.entity.getBbHeight() * LEAP_SHARE + LEAP_EXTRA;
+			if (contact.y > reach) {
+				// Too high for its leap: the flyer comes down to meet it on the impact, then climbs back.
+				contact = new Vec3(contact.x, reach, contact.z);
+				Vec3 low = target.motion.shown();
+				play(target, new Step.Swoop(new Vec3(low.x, reach, low.z)));
+			}
+			via = Step.arcPoint(actor.motion.shown(), contact, LEAP_ARC);
+		}
+		play(actor, new Step.Dash(contact, fast, tags.contains("pivot"), tags.contains("recoil"), tags.contains("force"),
+				via, userAir != targetAir));
+	}
+
+	/**
+	 * Fly, Dig, Phantom Force (plan §7): on the first turn, out of sight (up out of the frame, down into the ground,
+	 * faded out); on the second, it reappears above, under or beside its target and strikes.
+	 */
+	private static boolean semi(Actor actor, Actor target, String move, String way, java.util.Set<String> tags) {
+		actor.engaged = false;
+		if (ChargeTurns.charging(actor.entity, move, actor.entity.level().getGameTime())) {
+			Vec3 shown = actor.motion.shown();
+			switch (way) {
+				case "up" -> play(actor, new Step.Vanish(shown.add(0, FLY_UP, 0)));
+				case "down" -> play(actor, new Step.Vanish(shown.add(0, -DIG_DOWN, 0)));
+				default -> {
+					actor.step = null;
+					actor.motion.restAt(shown);
+					actor.hidden = true;
+				}
+			}
+			actor.hiddenAge = 0;
+			LOG.info("[Showtime anime] {} out of sight ({})", actor.local ? "local" : "opponent", move);
+			return true;
+		}
+		boolean wasHidden = actor.hidden;
+		unhide(actor);
+		if (target == null) {
+			actor.motion.restAt(atLayer(actor, actor.motion.home()));
+			return false;
+		}
+		Vec3 aim = target.motion.shown();
+		Vec3 contact = Step.contactSpot(actor.motion.shown(), aim, radius(actor), radius(target), Step.sideFor(move));
+		if (wasHidden) {
+			Vec3 from = switch (way) {
+				case "up" -> contact.add(0, SWOOP_FROM, 0);
+				case "down" -> new Vec3(contact.x, groundAt(target, aim) - DIG_DOWN, contact.z);
+				default -> {
+					Vec3 across = contact.subtract(aim);
+					double length = Math.hypot(across.x, across.z);
+					yield length < 1.0E-6 ? contact.add(FADE_BESIDE, 0, 0)
+							: contact.add(-across.z / length * FADE_BESIDE, 0, across.x / length * FADE_BESIDE);
+				}
+			};
+			actor.motion.jumpTo(from);
+		}
+		dash(actor, target, move, tags, true);
+		return true;
 	}
 
 	/** What comes a moment after a move at range began: a pivot heads home, a Roar blows its target to its trainer. */
@@ -446,6 +710,11 @@ public final class Choreographer {
 
 	/** After a choreography: an engaged dash stays; a pivot heads home; a recoil staggers its user. */
 	private static void ended(Actor actor, Step step) {
+		if (step instanceof Step.Vanish) {
+			actor.hidden = true;
+			actor.hiddenAge = 0;
+			return;
+		}
 		if (!step.engaged()) {
 			return;
 		}
@@ -454,10 +723,15 @@ public final class Choreographer {
 			goHome(actor);
 			return;
 		}
+		if (step instanceof Step.Dash dash && dash.across()) {
+			// No close quarters between the ground and the air: back to its distance, at its own layer (2026-12-07).
+			backOff(actor, false, 0, "across layers");
+			return;
+		}
 		actor.engaged = true;
 		LOG.info("[Showtime anime] {} engaged in close quarters", actor.local ? "local" : "opponent");
 		if (step instanceof Step.Dash dash && dash.recoil() && dash.struck() && actor.opponent != null) {
-			play(actor, new Step.Stagger(Step.staggerSpot(actor.motion.shown(), ShownPosition.feet(actor.opponent))));
+			play(actor, new Step.Stagger(withinField(actor, Step.staggerSpot(actor.motion.shown(), ShownPosition.feet(actor.opponent)))));
 		}
 	}
 
@@ -477,7 +751,8 @@ public final class Choreographer {
 			return;
 		}
 		actor.engaged = false;
-		play(actor, new Step.Blown(Step.blownSpot(actor.motion.shown(), trainer, HomeSpot.SAFE_RADIUS + radius(actor) + 0.3)));
+		play(actor, new Step.Blown(settle(actor,
+				Step.blownSpot(actor.motion.shown(), trainer, HomeSpot.SAFE_RADIUS + radius(actor) + 0.3))));
 	}
 
 	/**
@@ -494,6 +769,10 @@ public final class Choreographer {
 		if (attacker != null && attacker.step != null) {
 			attacker.step.hit();
 		}
+		if (attacker != null) {
+			actor.layer.hitBy(attacker.lastMove);
+			relayer(actor);
+		}
 		if (attacker != null && attacker.step instanceof Step.Dash dash && dash.force()) {
 			blow(actor);
 			return;
@@ -503,7 +782,7 @@ public final class Choreographer {
 			return;
 		}
 		Vec3 from = attacker != null ? attacker.motion.shown() : ShownPosition.feet(actor.opponent);
-		play(actor, new Step.Stagger(Step.staggerSpot(actor.motion.shown(), from)));
+		play(actor, new Step.Stagger(withinField(actor, Step.staggerSpot(actor.motion.shown(), from))));
 	}
 
 	/** A Pokémon is knocked out: it stops where it is, on the ground, and lies there until it is recalled. */
@@ -516,9 +795,14 @@ public final class Choreographer {
 		actor.engaged = false;
 		actor.step = null;
 		actor.pending = null;
+		unhide(actor);
 		Vec3 shown = actor.motion.shown();
-		// A knock-out during a knock-back's jolt: down to the ground it rested on, not frozen in the air.
-		actor.motion.restAt(new Vec3(shown.x, Math.min(shown.y, actor.motion.rest().y), shown.z));
+		double ground = groundAt(actor, shown);
+		// A flyer falls to the ground under it; a knock-out during a knock-back's jolt comes down to where it rested.
+		double y = actor.layer.inAir() || shown.y - ground > HomeSpot.AIRBORNE ? ground : Math.min(shown.y, actor.motion.rest().y);
+		Vec3 fallen = new Vec3(shown.x, y, shown.z);
+		actor.motion.restAt(fallen);
+		actor.motion.shove(fallen);
 	}
 
 	/** A battle message naming a move: the timings of what follows are measured from it. */
@@ -562,11 +846,14 @@ public final class Choreographer {
 			play(actor, new Step.BackOff(actor.motion.home(), walk, pause));
 			return;
 		}
+		if (actor.hidden) {
+			return;
+		}
 		Vec3 opponent = ShownPosition.feet(actor.opponent);
 		Actor other = BY_ENTITY.get(actor.opponent);
 		double gap = actor.motion.home().distanceTo(other != null ? other.motion.home() : opponent);
 		Vec3 spot = Step.backOffSpot(actor.motion.shown(), opponent, Math.max(LAUNCH_MIN, gap * LAUNCH_SHARE));
-		play(actor, new Step.BackOff(HomeSpot.settle(spot, actor.local, radius(actor), grid, actor.battle.trainers), walk, pause));
+		play(actor, new Step.BackOff(settle(actor, spot), walk, pause));
 	}
 
 	/** Starts a choreography on an actor, cutting the one playing (never queued: plan §4.3). */
@@ -581,7 +868,20 @@ public final class Choreographer {
 	 */
 	public static com.cobblemon.mod.common.entity.PoseType movingPose(Entity entity, com.cobblemon.mod.common.entity.PoseType own) {
 		Actor actor = BY_ENTITY.get(entity);
-		if (actor == null || !actor.motion.moving() || own == null || actor.step != null && !actor.step.walks()) {
+		if (actor == null || own == null || actor.fainted) {
+			return null;
+		}
+		boolean moving = actor.motion.moving() && (actor.step == null || actor.step.walks());
+		boolean air = own == com.cobblemon.mod.common.entity.PoseType.HOVER || own == com.cobblemon.mod.common.entity.PoseType.FLY;
+		if (actor.flies && actor.layer.inAir()) {
+			// Shown in the air while its entity may stand: hovering, flying on its way (plan §7).
+			return moving ? com.cobblemon.mod.common.entity.PoseType.FLY : com.cobblemon.mod.common.entity.PoseType.HOVER;
+		}
+		if (actor.flies && air) {
+			// Landed (Roost, Smack Down) while its entity hovers: standing, walking on its way.
+			return moving ? com.cobblemon.mod.common.entity.PoseType.WALK : com.cobblemon.mod.common.entity.PoseType.STAND;
+		}
+		if (!moving) {
 			return null;
 		}
 		return switch (own) {
@@ -603,6 +903,12 @@ public final class Choreographer {
 			return null;
 		}
 		return ally ? battle.field.local() : battle.field.opponent();
+	}
+
+	/** Whether a battling Pokémon is out of sight (between the two turns of Fly, Dig, Phantom Force): not drawn. */
+	public static boolean hidden(Entity entity) {
+		Actor actor = BY_ENTITY.get(entity);
+		return actor != null && actor.hidden;
 	}
 
 	/** Disconnect, world change, or another camera chosen: every battle forgets its movement. */

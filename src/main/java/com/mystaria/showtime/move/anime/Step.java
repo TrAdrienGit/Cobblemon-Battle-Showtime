@@ -49,6 +49,8 @@ public abstract class Step {
 		static final int CONTACT_WAIT = 25;
 		/** After the hit, held in contact this long. */
 		static final int HIT_HOLD = 6;
+		/** This close to its arc's top, a leap heads for the contact. */
+		static final double VIA_REACH = 0.6;
 
 		private enum Phase { APPROACH, CONTACT, HOLD, DONE }
 
@@ -57,6 +59,11 @@ public abstract class Step {
 		private final boolean pivot;
 		private final boolean recoil;
 		private final boolean force;
+		/** A point the dash goes through first (a leap's arc), or null. */
+		private final Vec3 via;
+		/** Between the ground and the air: the attacker doesn't stay in contact (2026-12-07). */
+		private final boolean across;
+		private boolean viaPassed;
 		private Phase phase = Phase.APPROACH;
 		private int phaseAge;
 		private boolean struck;
@@ -71,6 +78,16 @@ public abstract class Step {
 		 * {@code recoil}: staggers after its own hit. {@code force}: the hit blows the target back to its trainer.
 		 */
 		public Dash(Vec3 contact, boolean fast, boolean pivot, boolean recoil, boolean force) {
+			this(contact, fast, pivot, recoil, force, null, false);
+		}
+
+		/**
+		 * {@code via}: a point it goes through first (a leap up to a flyer), or null. {@code across}: the attacker and its
+		 * target are not in the same layer (ground, air): it goes back to its distance after the hit.
+		 */
+		public Dash(Vec3 contact, boolean fast, boolean pivot, boolean recoil, boolean force, Vec3 via, boolean across) {
+			this.via = via;
+			this.across = across;
 			this.contact = contact;
 			this.fast = fast;
 			this.pivot = pivot;
@@ -80,7 +97,10 @@ public abstract class Step {
 
 		@Override
 		protected void start(ActorMotion motion) {
-			if (fast) {
+			if (via != null) {
+				// A leap: snappy on both legs.
+				motion.shove(via);
+			} else if (fast) {
 				motion.shove(contact);
 			} else {
 				motion.command(contact);
@@ -108,12 +128,20 @@ public abstract class Step {
 			return force;
 		}
 
+		public boolean across() {
+			return across;
+		}
+
 		@Override
 		protected boolean tick(ActorMotion motion) {
 			age++;
 			phaseAge++;
 			switch (phase) {
 				case APPROACH -> {
+					if (via != null && !viaPassed && motion.shown().distanceTo(via) < VIA_REACH) {
+						viaPassed = true;
+						motion.shove(contact);
+					}
 					if (motion.shown().equals(contact)) {
 						reached = true;
 						to(struck ? Phase.HOLD : Phase.CONTACT);
@@ -275,6 +303,72 @@ public abstract class Step {
 		protected boolean facesOpponent() {
 			return true;
 		}
+	}
+
+	/**
+	 * A flyer too high for its ground attacker's leap: it swoops down to meet it, and climbs back to its rest spot when
+	 * the hit has come (its stagger cuts this step) or after a while without one.
+	 */
+	public static final class Swoop extends Step {
+
+		static final int LIMIT = 40;
+
+		private final Vec3 spot;
+
+		public Swoop(Vec3 spot) {
+			this.spot = spot;
+		}
+
+		@Override
+		protected void start(ActorMotion motion) {
+			motion.command(spot);
+		}
+
+		@Override
+		protected boolean tick(ActorMotion motion) {
+			age++;
+			if (age >= LIMIT) {
+				motion.backToRest();
+				return false;
+			}
+			return true;
+		}
+
+		@Override
+		protected boolean facesOpponent() {
+			return true;
+		}
+	}
+
+	/**
+	 * The first turn of Fly or Dig: away out of sight (up out of the frame, down into the ground or the water), where it
+	 * rests, hidden, until its second turn.
+	 */
+	public static final class Vanish extends Step {
+
+		static final int LIMIT = 40;
+
+		private final Vec3 spot;
+
+		public Vanish(Vec3 spot) {
+			this.spot = spot;
+		}
+
+		@Override
+		protected void start(ActorMotion motion) {
+			motion.restAt(spot);
+		}
+
+		@Override
+		protected boolean tick(ActorMotion motion) {
+			age++;
+			return !motion.shown().equals(spot) && age < LIMIT;
+		}
+	}
+
+	/** The top of a leap from {@code from} to {@code to}: halfway, {@code lift} above the higher end. */
+	public static Vec3 arcPoint(Vec3 from, Vec3 to, double lift) {
+		return new Vec3((from.x + to.x) / 2, Math.max(from.y, to.y) + lift, (from.z + to.z) / 2);
 	}
 
 	/** The contact spot of a dash: in front of the target, on the attacker's side, a little to one side. */

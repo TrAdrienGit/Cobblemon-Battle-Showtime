@@ -13,4 +13,12 @@ public interface Ground {
 
 	/** Whether water stands on that floor: a swimmer's spot, never a walker's. */
 	boolean water(int x, int z, double floorY);
+
+	/**
+	 * How much room there is over that floor before a ceiling (a roof, an arch), looked for up to {@code upTo} blocks:
+	 * {@code upTo} when nothing is found.
+	 */
+	default double headroom(int x, int z, double floorY, double upTo) {
+		return upTo;
+	}
 }

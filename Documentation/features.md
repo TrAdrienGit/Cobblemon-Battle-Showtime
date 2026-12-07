@@ -14,11 +14,15 @@ remove it from roadmap.md.
 
 ## Camera (`battle/BattleCameraDirector`, `battle/BattleCameraV2`, `battle/BattleCinematic`)
 
-- **Third camera (v3, "anime", default since 2026-12-07, `BattleCameraV3`)**: v2's shots, while the Pokémon move
-  about the field (`move.anime`, singles; in progress, see anime-movement-plan.md). So far: each Pokémon rests on its
-  home spot (where it landed when sent out, moved off holes, water, walls and the trainers' safe zones, in front of its
-  trainer), shown there on the ground, glides round the trainers, and a watchdog brings it home after any fault.
-  Validated in game 2026-12-07 (steps 0 and 1).
+- **Third camera (v3, "anime", default since 2026-12-07, `BattleCameraV3`)**: the Pokémon move about the field
+  (`move.anime`, singles; in progress, see anime-movement-plan.md). Each Pokémon has a home spot on a surveyed field
+  (the flat ground between the arena's walls, under no low ceiling, sized from the trainers and the Pokémon); a
+  physical move dashes it into close quarters, where fighters stay until a move at range, a fall or a calm spell makes
+  them back off; hits knock the target back, Roar and Dragon Tail blow it to its trainer, U-turn heads home, two-turn
+  moves charge first. Flyers and levitating Pokémon hover at a height by size; ground and air meet by leaps and dives;
+  Roost, Smack Down, Gravity and Magnet Rise change layers; Fly, Dig and Phantom Force leave sight between their turns.
+  Every glide speeds up and brakes. Its shots film a move from the side of the line between the two Pokémon, follow
+  them as they move and keep the eye out of their bodies. Validated in game 2026-12-07 (steps 0 to 5).
 - **Second camera (v2, default from 2026-11-09 to 2026-12-07, `BattleCameraV2`)**, after Pokémon Battle Revolution: low shots at the
   Pokémon's height, each drifting slowly, joined by clean cuts. A move is a three-quarter shot behind the attacker,
   then a cut onto the target when the hit lands (Cobblemon's impact cue, or 1.6 s), held while it reacts. Shots are

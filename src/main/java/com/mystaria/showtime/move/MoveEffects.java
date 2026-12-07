@@ -128,9 +128,11 @@ public final class MoveEffects {
 		if (!(user instanceof PokemonEntity)) {
 			return;
 		}
-		// A two-turn move's first use only gathers its power (Cobblemon sends the same animation on both turns).
+		// A two-turn move's first use only gathers its power, or takes its user out of sight (Fly, Dig): Cobblemon sends
+		// the same animation on both turns.
 		boolean charging = false;
-		if (com.mystaria.showtime.move.anime.MovePlan.tags(move).contains("charge")) {
+		java.util.Set<String> tags = com.mystaria.showtime.move.anime.MovePlan.tags(move);
+		if (tags.contains("charge") || tags.contains("semi")) {
 			charging = com.mystaria.showtime.move.anime.ChargeTurns.charging(user, move, level.getGameTime());
 		} else {
 			com.mystaria.showtime.move.anime.ChargeTurns.used(user, move, level.getGameTime());
