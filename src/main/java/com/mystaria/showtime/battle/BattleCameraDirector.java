@@ -203,6 +203,7 @@ public final class BattleCameraDirector {
 		}
 		String user = users.get(0);
 		String target = targets == null || targets.isEmpty() ? null : targets.get(0);
+		com.mystaria.showtime.move.anime.Choreographer.onMoveMessage(user);
 		if (v2()) {
 			if (stage != null) {
 				BattleCameraV2.onAction(stage, user, target);

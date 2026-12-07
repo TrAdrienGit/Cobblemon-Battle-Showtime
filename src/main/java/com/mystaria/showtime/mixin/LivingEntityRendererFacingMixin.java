@@ -27,7 +27,7 @@ abstract class LivingEntityRendererFacingMixin {
 		if (preview != null) {
 			args.set(3, preview);
 		} else if (entity instanceof com.cobblemon.mod.common.entity.pokemon.PokemonEntity) {
-			args.set(3, com.mystaria.showtime.move.anime.Choreographer.facingYaw(entity, bodyYaw));
+			args.set(3, com.mystaria.showtime.move.anime.Choreographer.facingYaw(entity, bodyYaw, args.get(4)));
 		} else {
 			args.set(3, TrainerEmotes.facingYaw(entity, bodyYaw));
 		}

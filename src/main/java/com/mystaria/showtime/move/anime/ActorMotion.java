@@ -27,6 +27,8 @@ public final class ActorMotion {
 	private int idle;
 	private java.util.List<Vec3> zones = java.util.List.of();
 	private double zoneRadius;
+	private double lastStep;
+	private Vec3 lastMove = Vec3.ZERO;
 
 	public ActorMotion(Vec3 home) {
 		this.home = home;
@@ -78,6 +80,24 @@ public final class ActorMotion {
 		zoneRadius = radius;
 	}
 
+	/** The way the model went during the last tick. */
+	public Vec3 lastMove() {
+		return lastMove;
+	}
+
+	/** How far the model went during the last tick. */
+	public double lastStep() {
+		return lastStep;
+	}
+
+	/** Whether the model is on its way somewhere: it is drawn walking (or flying) then. */
+	public boolean moving() {
+		return lastStep > MOVING_STEP;
+	}
+
+	/** Below this many blocks a tick, a model only settles: it isn't walking. */
+	static final double MOVING_STEP = 0.03;
+
 	/** For the tests: the shown position is forced, as a bug would. */
 	void force(Vec3 spot) {
 		shown = spot;
@@ -86,6 +106,7 @@ public final class ActorMotion {
 	/** One tick: the watchdog first, then a step of the glide. Returns whether the watchdog called it home. */
 	public boolean tick() {
 		boolean fault = watchdog();
+		Vec3 before = shown;
 		Vec3 aim = detour(shown, goal);
 		Vec3 way = aim.subtract(shown);
 		double left = way.length();
@@ -95,6 +116,8 @@ public final class ActorMotion {
 			double step = Math.min(left, Math.max(SPEED_MIN, Math.min(SPEED_MAX, left * SPEED_SHARE)));
 			shown = shown.add(way.scale(step / left));
 		}
+		lastMove = finite(before) ? shown.subtract(before) : Vec3.ZERO;
+		lastStep = lastMove.length();
 		return fault;
 	}
 

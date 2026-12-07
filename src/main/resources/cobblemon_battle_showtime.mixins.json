@@ -20,6 +20,8 @@
 		"LivingEntityRendererFacingMixin",
 		"LivingEntityRendererTintMixin",
 		"PokemonLungeRenderMixin",
+		"PokemonEntityPoseMixin",
+		"EntityRendererShownLightMixin",
 		"EmoteBattleInitializeHandlerMixin",
 		"EmoteBattleMessageHandlerMixin",
 		"MoveParticleOverrideMixin",

@@ -11,15 +11,15 @@ import com.mystaria.showtime.battle.BattleCameraV3;
 import com.mystaria.showtime.battle.BattleField;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Moves the Pokémon of each staged battle as in the anime (anime-movement-plan.md §6), with the V3 camera only and in
- * singles only for now. Step 1: each Pokémon gets its home spot (where it was sent out, corrected when unusable), is
- * shown there, on the ground, turned to its opponent, and the watchdog brings it back there after any fault. The
- * choreographies of the moves come in step 2. Client thread; ticked after {@link ShownPosition#tick}.
+ * singles only for now. Each Pokémon has its home spot (where it was sent out, corrected when unusable), rests there on
+ * the ground, and the watchdog brings it back there after any fault (step 1). A physical move dashes it to its target,
+ * the hit staggers the target, both go home (step 2); the model faces its opponent, or its way when it heads home, and
+ * is drawn walking (or flying) while it moves. Client thread; ticked after {@link ShownPosition#tick}.
  */
 public final class Choreographer {
 
@@ -34,6 +34,9 @@ public final class Choreographer {
 	private static final double FIELD_WIDTH_SHARE = 0.75;
 	/** Shown farther than this from its entity, the model is turned to its opponent on this client. */
 	private static final double FACING_AWAY = 0.3;
+	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("cobblemon_battle_showtime");
+	/** When the last battle message naming a move came: the timings below are measured from it (plan §10, step 2). */
+	private static long messageAt;
 
 	private static final class Actor {
 		final Entity entity;
@@ -44,6 +47,11 @@ public final class Choreographer {
 		int age;
 		/** Its sent-out spot was in a trainer's safe zone when its home was last chosen: freed, it goes back there. */
 		boolean blockedByTrainer;
+		/** The choreography playing, or null at rest. */
+		Step step;
+		/** The yaw it is drawn with, this tick and the last; NaN until it is first set. */
+		float yaw = Float.NaN;
+		float previousYaw;
 
 		Actor(Entity entity, boolean local) {
 			this.entity = entity;
@@ -140,10 +148,16 @@ public final class Choreographer {
 			}
 		}
 		for (Actor actor : List.of(local, opponent)) {
+			if (actor.step != null && !actor.step.tick(actor.motion)) {
+				actor.step = null;
+			}
 			actor.motion.avoid(trainers, HomeSpot.SAFE_RADIUS + radius(actor));
 			actor.motion.tick();
 			movement.set(actor.entity, actor.motion.shown().subtract(actor.entity.position()));
 			BY_ENTITY.put(actor.entity, actor);
+		}
+		for (Actor actor : List.of(local, opponent)) {
+			turn(actor);
 		}
 	}
 
@@ -195,30 +209,115 @@ public final class Choreographer {
 	}
 
 	/**
-	 * The body yaw a battling Pokémon is drawn with: turned to its opponent while it is shown away from its entity (the
-	 * server's own facing is for the entity's spot), else {@code bodyYaw} as it comes.
+	 * Turns the model, never faster than {@link Facing#TURN_SPEED}: toward its opponent, or its way when it heads home,
+	 * while it is shown away from its entity; else back to the entity's own yaw (the server's facing is for the
+	 * entity's spot).
 	 */
-	public static float facingYaw(Entity entity, float bodyYaw) {
-		Actor actor = BY_ENTITY.get(entity);
-		if (actor == null || actor.opponent == null) {
-			return bodyYaw;
+	private static void turn(Actor actor) {
+		float own = actor.entity instanceof net.minecraft.world.entity.LivingEntity living ? living.yBodyRot : actor.entity.getYRot();
+		if (Float.isNaN(actor.yaw)) {
+			actor.yaw = own;
 		}
+		actor.previousYaw = actor.yaw;
 		Vec3 shown = actor.motion.shown();
-		if (shown.distanceToSqr(entity.position()) < FACING_AWAY * FACING_AWAY) {
+		float wanted = own;
+		if (actor.opponent != null && (actor.motion.moving()
+				|| shown.distanceToSqr(actor.entity.position()) >= FACING_AWAY * FACING_AWAY)) {
+			wanted = Facing.wanted(shown, actor.motion.lastMove(), ShownPosition.feet(actor.opponent), actor.motion.moving(), own);
+		}
+		actor.yaw = Facing.turn(actor.yaw, wanted, Facing.TURN_SPEED);
+	}
+
+	/** The body yaw a battling Pokémon is drawn with (see {@link #turn}); {@code bodyYaw} for any other entity. */
+	public static float facingYaw(Entity entity, float bodyYaw, float partialTick) {
+		Actor actor = BY_ENTITY.get(entity);
+		if (actor == null || Float.isNaN(actor.yaw)) {
 			return bodyYaw;
 		}
-		Vec3 other = ShownPosition.feet(actor.opponent);
-		double dx = other.x - shown.x;
-		double dz = other.z - shown.z;
-		if (dx * dx + dz * dz < 1.0E-4) {
-			return bodyYaw;
+		return Facing.lerp(actor.previousYaw, actor.yaw, partialTick);
+	}
+
+	/**
+	 * A move's animation packet (its start, plan §10 step 2): a physical move dashes its user to its target. True when
+	 * the dash takes the move, so that {@code MoveLunge} doesn't play its lunge too.
+	 */
+	public static boolean onMove(Entity user, String move, boolean physical) {
+		Actor actor = BY_ENTITY.get(user);
+		logTiming("animation " + move + (physical ? " (physical)" : ""), actor != null);
+		if (actor == null || !physical || actor.opponent == null) {
+			return false;
 		}
-		return (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
+		Actor target = BY_ENTITY.get(actor.opponent);
+		if (target == null) {
+			return false;
+		}
+		Vec3 contact = Step.contactSpot(actor.motion.shown(), target.motion.shown(), radius(actor), radius(target),
+				Step.sideFor(move));
+		play(actor, new Step.Dash(contact));
+		return true;
+	}
+
+	/** A move's hit lands on {@code entity} (Cobblemon's impact cue): it staggers, and its attacker's dash goes on. */
+	public static void onHit(Entity entity) {
+		Actor actor = BY_ENTITY.get(entity);
+		logTiming("impact", actor != null);
+		if (actor == null || actor.opponent == null) {
+			return;
+		}
+		Actor attacker = BY_ENTITY.get(actor.opponent);
+		if (attacker != null && attacker.step != null) {
+			attacker.step.hit();
+		}
+		Vec3 from = attacker != null ? attacker.motion.shown() : ShownPosition.feet(actor.opponent);
+		play(actor, new Step.Stagger(Step.staggerSpot(actor.motion.shown(), from)));
+	}
+
+	/** A battle message naming a move: the timings of what follows are measured from it. */
+	public static void onMoveMessage(String user) {
+		if (BY_ENTITY.isEmpty()) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (messageAt != 0) {
+			LOG.info("[Showtime anime timing] next move message +{} ms", now - messageAt);
+		}
+		messageAt = now;
+		LOG.info("[Showtime anime timing] move message ({})", user);
+	}
+
+	private static void logTiming(String what, boolean ours) {
+		if (ours && messageAt != 0) {
+			LOG.info("[Showtime anime timing] {} +{} ms", what, System.currentTimeMillis() - messageAt);
+		}
+	}
+
+	/** Starts a choreography on an actor, cutting the one playing (never queued: plan §4.3). */
+	private static void play(Actor actor, Step step) {
+		actor.step = step;
+		step.start(actor.motion);
+	}
+
+	/**
+	 * The pose type Cobblemon should draw a battling Pokémon in: walking (or flying, swimming) while Showtime moves it,
+	 * whatever the server says, since the entity itself stands still (plan §4.2). Null: the server's own.
+	 */
+	public static com.cobblemon.mod.common.entity.PoseType movingPose(Entity entity, com.cobblemon.mod.common.entity.PoseType own) {
+		Actor actor = BY_ENTITY.get(entity);
+		if (actor == null || !actor.motion.moving() || own == null) {
+			return null;
+		}
+		return switch (own) {
+			case HOVER, FLY -> com.cobblemon.mod.common.entity.PoseType.FLY;
+			case FLOAT, SWIM -> com.cobblemon.mod.common.entity.PoseType.SWIM;
+			case STAND, WALK -> com.cobblemon.mod.common.entity.PoseType.WALK;
+			default -> null;
+		};
 	}
 
 	/** Disconnect, world change, or another camera chosen: every battle forgets its movement. */
 	public static void reset() {
 		BATTLES.clear();
 		BY_ENTITY.clear();
+		messageAt = 0;
 	}
 }

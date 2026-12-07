@@ -152,6 +152,7 @@ public final class MoveEffects {
 			}
 			effect.cue("impact", source, targeted);
 			com.mystaria.showtime.battle.BattleCameraDirector.onHit(source);
+			com.mystaria.showtime.move.anime.Choreographer.onHit(source);
 			return true;
 		}
 		int split = path.indexOf('_');

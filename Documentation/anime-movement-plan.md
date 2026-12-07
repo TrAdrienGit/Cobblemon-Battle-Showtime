@@ -1,6 +1,6 @@
 # Anime-style movement: plan
 
-Status: **step 1 done and checked in game** (2026-12-07); next: step 2. Step 0 (done): `move.anime.ShownPosition` is read
+Status: **step 2 done and checked in game** (2026-12-07): the dash, the walk pose and the facing look right; the stagger is too faint to be seen, and whether the attacker stays in contact after the hit is being settled. Steps 0 and 1 done and checked in game. Step 0 (done): `move.anime.ShownPosition` is read
 by every effect, camera shot and ambiance aiming at a Pokémon, the render mixin draws the model there, and each staged
 battle has its own `BattleMovement`; trainers, the field frame (`BattleStage.sidePosition`) and the hall reflections
 keep the entity's own position. Step 1: `battle.BattleField` (the frame, shared by v1, v2 and the movement),
@@ -10,7 +10,14 @@ v2's shots until step 5. The home spot is the entity's position once it has land
 active), which is its send-out spot. First in-game check (2026-12-07): the field was made bigger (6 blocks past each
 home, 8 across at least), a home moved away from a trainer goes in front of them, a home is chosen again only when a
 trainer stands on it or frees the sent-out spot (not at every step of a walking trainer), and the glide goes round the
-trainers' safe zones by their tangents instead of through them. Sliding without a walk pose is expected until step 2. Starting point: the design notes of the
+trainers' safe zones by their tangents instead of through them. Step 2: a physical move plays `Step.Dash` (to a contact spot in front of
+the target, a little to one side chosen by the move's name, hit held on Cobblemon's impact cue, then home; without a
+cue, home after 25 ticks at contact) instead of `MoveLunge`'s lunge; the target plays `Step.Stagger` (0.7 back, home).
+While gliding, `PokemonEntityPoseMixin` gives the model its walk, fly or swim pose; `Facing` turns it toward its
+opponent, or toward its way home, at most 45° a tick. The shadow and labels follow the render offset;
+`EntityRendererShownLightMixin` lights the model where it is shown and `EntityRendererCinematicMixin` keeps a moved
+model drawn when its real box is off screen. Timings: `Choreographer` logs `[Showtime anime timing]` lines (message,
+animation and impact ticks) to tune the dash: the impact cue comes about 1.2 s after the animation (Body Press, Knock Off), and some physical moves send none (Bullet Punch). Starting point: the design notes of the
 same day, rewritten against the code.
 
 ## 1. Goal
