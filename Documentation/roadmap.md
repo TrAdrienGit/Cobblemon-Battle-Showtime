@@ -12,7 +12,9 @@ features.md.
 2. **Move preview in the menu.** A "Moves" section in the menu that plays any move on the preview, replacing the
    removed `/showtime preview move` (its code was deleted on 2026-11-10: `MoveEffects.create` and a fixed target
    point ahead of the player are enough to rebuild it).
-3. **Release on Modrinth and CurseForge.** Everything is ready in `Documentation/publication/`; gallery to record.
+3. **Anime-style movement and a V3 camera.** The Pokémon travel across the field with their moves (dash, leap, recoil),
+   singles first, through a new "anime" camera. Plan agreed, not started: [anime-movement-plan.md](anime-movement-plan.md).
+4. **Release on Modrinth and CurseForge.** Everything is ready in `Documentation/publication/`; gallery to record.
 
 ## Later
 
@@ -20,7 +22,7 @@ features.md.
 - **More intros**, each after another game's style (favourites and "only play my favourites" already exist).
 - **Capture effects** for wild battles, as an option, if wild battles ever get staged (they are left alone on
   purpose today: they are frequent and short).
-- **Spectator camera**: cinematic shots for a player watching a classic battle.
+- **Spectator camera**: cinematic shots for a player watching a classic battle (planned in step 6 of the anime-style movement).
 - **Configurable keybind actions** in battle (toggle camera, next track) without the mouse.
 
 ## Ideas to evaluate
