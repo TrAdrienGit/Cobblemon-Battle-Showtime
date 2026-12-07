@@ -213,6 +213,13 @@ Sent-out spot (2026-12-07): where Cobblemon sends a Pokémon out is kept even in
 trainer touches its body (`HomeSpot.settleSentOut`); a big Pokémon slid away at once otherwise. A model inside a zone
 heading away from its centre goes straight out.
 
+Recall and field effects (2026-12-07, checked in game): a Pokémon going back into its ball is kept where it was shown until its entity
+is removed (it had jumped back to its entity's spot). In V3 the lasting side effects (hazards, screens, tailwind) and the
+field-wide ones (terrain, weather, rooms) stand on the field built from the sent-out spots
+(`Choreographer.sideAnchor`), not on the moving Pokémon. An engaged Pokémon backs off by itself after 15 s of calm, not
+6 (it left before the next turn began). Still to check in game: the Terastal, Mega and Z set pieces on a moved
+Pokémon.
+
 Moves that need their own rule (each is a line in the choreography table, data-driven like the move specs):
 
 | Moves | Picture |

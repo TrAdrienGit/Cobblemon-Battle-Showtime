@@ -39,8 +39,13 @@ public final class Choreographer {
 	/** Backing off: this far from the opponent, a share of the gap between the homes, never closer than the minimum. */
 	static final double LAUNCH_SHARE = 0.75;
 	static final double LAUNCH_MIN = 4;
-	/** Ticks without a move in its battle before an engaged Pokémon backs off by itself (6 s: the players choosing). */
-	static final int CALM_TICKS = 120;
+	/**
+	 * Ticks without a move in its battle before an engaged Pokémon backs off by itself: 15 s, the players choosing their
+	 * next move (6 s sent it back before the next turn had begun, 2026-12-07).
+	 */
+	static final int CALM_TICKS = 300;
+	/** At most this long a Pokémon going back into its ball is kept where it was shown (the recall's animation). */
+	static final int LEAVING_TICKS = 100;
 	/** Ticks an engaged Pokémon stays put when its opponent falls or is recalled, before walking away (the fall). */
 	static final int LEFT_PAUSE = 25;
 	/** Shown this close (beyond both bodies), two Pokémon are in close quarters. */
@@ -79,9 +84,13 @@ public final class Choreographer {
 	private static final class Battle {
 		final Map<Entity, Actor> actors = new IdentityHashMap<>();
 		FieldGrid grid;
+		/** The last field built: kept while the grid is rebuilt (a switch, a knock-out), so the field effects don't jump. */
+		BattleField field;
 		List<Vec3> trainers = List.of();
 		/** Ticks since the last move in this battle. */
 		int calm;
+		/** Pokémon no longer active but still drawn (going back into their ball): kept where they were shown. */
+		final Map<Entity, Actor> leaving = new IdentityHashMap<>();
 	}
 
 	private static final Map<BattleStage, Battle> BATTLES = new IdentityHashMap<>();
@@ -113,13 +122,15 @@ public final class Choreographer {
 			Battle battle = BATTLES.computeIfAbsent(stage, ignored -> new Battle());
 			List<Entity> mine = present(stage.activePokemons(true));
 			List<Entity> theirs = present(stage.activePokemons(false));
-			if (movement == null || mine.size() > 1 || theirs.size() > 1 || mine.isEmpty() && theirs.isEmpty()) {
+			if (movement == null || mine.size() > 1 || theirs.size() > 1) {
 				// Singles only for now: doubles keep today's still Pokémon (plan §2).
 				if (movement != null) {
 					movement.clear();
 				}
 				battle.actors.clear();
+				battle.leaving.clear();
 				battle.grid = null;
+				battle.field = null;
 				continue;
 			}
 			// One side may be empty for a while (a knock-out, a switch): the other stays where it is shown. Dropping it
@@ -142,12 +153,35 @@ public final class Choreographer {
 	private static void update(BattleStage stage, Battle battle, BattleMovement<Entity> movement, Entity mine, Entity theirs) {
 		Iterator<Map.Entry<Entity, Actor>> it = battle.actors.entrySet().iterator();
 		while (it.hasNext()) {
-			Entity entity = it.next().getKey();
+			Map.Entry<Entity, Actor> entry = it.next();
+			Entity entity = entry.getKey();
 			if (entity != mine && entity != theirs || entity.isRemoved()) {
-				movement.forget(entity);
+				if (entity.isRemoved()) {
+					movement.forget(entity);
+				} else {
+					// Recalled: Cobblemon drops it from the active list while the ball takes it back. Forgetting it
+					// then drew it back at its entity's spot, a teleport (2026-12-07): it stays where it was shown.
+					entry.getValue().age = 0;
+					battle.leaving.put(entity, entry.getValue());
+				}
 				it.remove();
 				battle.grid = null;
 			}
+		}
+		Iterator<Map.Entry<Entity, Actor>> gone = battle.leaving.entrySet().iterator();
+		while (gone.hasNext()) {
+			Map.Entry<Entity, Actor> entry = gone.next();
+			Entity entity = entry.getKey();
+			Actor actor = entry.getValue();
+			if (entity.isRemoved() || entity == mine || entity == theirs || ++actor.age > LEAVING_TICKS) {
+				if (entity != mine && entity != theirs) {
+					movement.forget(entity);
+				}
+				gone.remove();
+				continue;
+			}
+			movement.set(entity, actor.motion.shown().subtract(entity.position()));
+			BY_ENTITY.put(entity, actor);
 		}
 		Actor local = mine == null ? null : actor(battle, mine, true);
 		Actor opponent = theirs == null ? null : actor(battle, theirs, false);
@@ -272,6 +306,7 @@ public final class Choreographer {
 		double halfWidth = Math.max(FIELD_MIN_HALF_WIDTH, field.gap() * FIELD_WIDTH_SHARE);
 		double groundY = Math.min(local.sentOut.y, opponent.sentOut.y);
 		battle.grid = FieldGrid.build(field, halfLength, halfWidth, groundY, new WorldGround(mc.level));
+		battle.field = field;
 		for (Actor actor : List.of(local, opponent)) {
 			settleHome(battle.grid, actor, trainers);
 		}
@@ -421,6 +456,19 @@ public final class Choreographer {
 			case STAND, WALK -> com.cobblemon.mod.common.entity.PoseType.WALK;
 			default -> null;
 		};
+	}
+
+	/**
+	 * Where a side's lasting field effects stand (hazards, screens, tailwind) while its Pokémon move about: that side's
+	 * end of the field, not its Pokémon, so spikes no longer followed a Pokémon into close quarters (2026-12-07). Null
+	 * when the battle has no field yet (not V3, doubles, still landing): the caller keeps its own anchor.
+	 */
+	public static Vec3 sideAnchor(BattleStage stage, boolean ally) {
+		Battle battle = stage == null ? null : BATTLES.get(stage);
+		if (battle == null || battle.field == null) {
+			return null;
+		}
+		return ally ? battle.field.local() : battle.field.opponent();
 	}
 
 	/** Disconnect, world change, or another camera chosen: every battle forgets its movement. */

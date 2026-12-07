@@ -170,8 +170,8 @@ public final class FieldEffects {
 	}
 
 	private static Vec3 sideAnchor(BattleStage stage, Side side) {
-		Vec3 found = null;
-		if (stage != null) {
+		Vec3 found = com.mystaria.showtime.move.anime.Choreographer.sideAnchor(stage, side == Side.ALLY);
+		if (found == null && stage != null) {
 			Entity active = stage.activePokemon(side == Side.ALLY);
 			found = active != null ? ShownPosition.feet(active) : stage.trainerPosition(side == Side.ALLY);
 		}
