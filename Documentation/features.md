@@ -14,14 +14,19 @@ remove it from roadmap.md.
 
 ## Camera (`battle/BattleCameraDirector`, `battle/BattleCameraV2`, `battle/BattleCinematic`)
 
-- **Second camera (v2, default since 2026-11-09, `BattleCameraV2`)**, after Pokémon Battle Revolution: low shots at the
+- **Third camera (v3, "anime", default since 2026-12-07, `BattleCameraV3`)**: v2's shots, while the Pokémon move
+  about the field (`move.anime`, singles; in progress, see anime-movement-plan.md). So far: each Pokémon rests on its
+  home spot (where it landed when sent out, moved off holes, water, walls and the trainers' safe zones, in front of its
+  trainer), shown there on the ground, glides round the trainers, and a watchdog brings it home after any fault.
+  Validated in game 2026-12-07 (steps 0 and 1).
+- **Second camera (v2, default from 2026-11-09 to 2026-12-07, `BattleCameraV2`)**, after Pokémon Battle Revolution: low shots at the
   Pokémon's height, each drifting slowly, joined by clean cuts. A move is a three-quarter shot behind the attacker,
   then a cut onto the target when the hit lands (Cobblemon's impact cue, or 1.6 s), held while it reacts. Shots are
   checked before they start (sampled along their length; inside blocks or blocks hiding the subjects → a mirrored,
   closer or higher variant); while one plays, a spring arm keeps the eye in front of anything that comes between it
   and its subject; the field's anchors and the eye and aim are damped springs, so lunges and bobs don't shake the
   frame. People around the field (trainers, players, NPCs) count as obstacles too. Validated in game 2026-11-09.
-- **Camera version setting:** "Battle camera: latest (v2) / v1 / v2". "Latest" (the default, stored as 0) always
+- **Camera version setting:** "Battle camera: latest (v3) / v1 / v2 / v3". "Latest" (the default, stored as 0) always
   plays the newest camera, so a fresh install gets each new version; a number stays on that one. The first camera is
   kept as a fallback.
 - **First camera (v1):**

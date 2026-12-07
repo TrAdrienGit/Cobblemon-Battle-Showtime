@@ -43,11 +43,7 @@ public final class BattleCameraDirector {
 
 	/** One shot: where the camera is {@code t} seconds after it began. */
 	private interface Shot {
-		BattleCinematic.CameraPose pose(Field field, float t);
-	}
-
-	/** The battlefield this frame. */
-	private record Field(Vec3 local, Vec3 opponent, Vec3 center, Vec3 axis, Vec3 side, double gap, Entity localMon, Entity opponentMon) {
+		BattleCinematic.CameraPose pose(BattleField field, float t);
 	}
 
 	private static final Random RANDOM = new Random();
@@ -109,7 +105,7 @@ public final class BattleCameraDirector {
 	}
 
 	/** The newest battle camera: raise it with each new version (its class beside {@link BattleCameraV2}). */
-	public static final int LATEST_CAMERA = 2;
+	public static final int LATEST_CAMERA = 3;
 
 	/** The camera version playing: the player's choice, or the latest when they chose none (0) or an unknown one. */
 	public static int cameraVersion() {
@@ -117,8 +113,12 @@ public final class BattleCameraDirector {
 		return chosen <= 0 || chosen > LATEST_CAMERA ? LATEST_CAMERA : chosen;
 	}
 
+	/**
+	 * Whether the second camera's shots film the battle: v2, and v3 ({@link BattleCameraV3}), which keeps them until it
+	 * gets its own (anime-movement-plan.md, step 5) and adds the anime-style movement.
+	 */
 	private static boolean v2() {
-		return cameraVersion() == 2;
+		return cameraVersion() >= 2;
 	}
 
 	public static void stop() {
@@ -305,7 +305,7 @@ public final class BattleCameraDirector {
 		if (v2()) {
 			return BattleCameraV2.cameraPose(stage, partialTick);
 		}
-		Field field = field(partialTick);
+		BattleField field = field(partialTick);
 		if (field == null) {
 			return null;
 		}
@@ -504,7 +504,7 @@ public final class BattleCameraDirector {
 	// =====================================================================
 
 	/** The two active Pokémon (or, failing that, the trainers) and the field they define. */
-	private static Field field(float partialTick) {
+	private static BattleField field(float partialTick) {
 		if (stage == null) {
 			return null;
 		}
@@ -518,7 +518,7 @@ public final class BattleCameraDirector {
 		}
 		Vec3 axis = horizontal(opponent.subtract(local));
 		Vec3 side = new Vec3(-axis.z, 0, axis.x);
-		return new Field(local, opponent, local.add(opponent).scale(0.5), axis, side,
+		return new BattleField(local, opponent, local.add(opponent).scale(0.5), axis, side,
 				Math.sqrt(local.distanceToSqr(opponent)), localMon, opponentMon);
 	}
 

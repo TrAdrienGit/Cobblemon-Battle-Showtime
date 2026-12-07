@@ -1,10 +1,16 @@
 # Anime-style movement: plan
 
-Status: **step 0 done and checked in game** (2026-12-07); next: step 1: `move.anime.ShownPosition` is read by every
-effect, camera shot and ambiance aiming at a Pokémon, and the render mixin draws the model there; each staged battle has
-its own `BattleMovement` (begun and ended with `BattleCameraDirector.start` / `stop`); offsets are always zero, so
-nothing looks different. Trainers, the field frame (`BattleStage.sidePosition`) and the hall reflections (drawn through
-the renderer, which adds the offset itself) keep the entity's own position. Starting point: the design notes of the
+Status: **step 1 done and checked in game** (2026-12-07); next: step 2. Step 0 (done): `move.anime.ShownPosition` is read
+by every effect, camera shot and ambiance aiming at a Pokémon, the render mixin draws the model there, and each staged
+battle has its own `BattleMovement`; trainers, the field frame (`BattleStage.sidePosition`) and the hall reflections
+keep the entity's own position. Step 1: `battle.BattleField` (the frame, shared by v1, v2 and the movement),
+`FieldGrid` + `WorldGround` (cells read from the real world's blocks), `HomeSpot` (rules of §5), `ActorMotion` (glide
+and watchdog), `Choreographer` (per battle, singles, V3 only) and `BattleCameraV3`, the new default, which films with
+v2's shots until step 5. The home spot is the entity's position once it has landed (20 ticks after it is first seen
+active), which is its send-out spot. First in-game check (2026-12-07): the field was made bigger (6 blocks past each
+home, 8 across at least), a home moved away from a trainer goes in front of them, a home is chosen again only when a
+trainer stands on it or frees the sent-out spot (not at every step of a walking trainer), and the glide goes round the
+trainers' safe zones by their tangents instead of through them. Sliding without a walk pose is expected until step 2. Starting point: the design notes of the
 same day, rewritten against the code.
 
 ## 1. Goal

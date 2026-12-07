@@ -45,6 +45,7 @@ public class CobblemonBattleShowtime implements ClientModInitializer {
 			BattleCinematic.tick();
 			com.mystaria.showtime.battle.BattleCameraDirector.tick();
 			com.mystaria.showtime.move.anime.ShownPosition.tick();
+			com.mystaria.showtime.move.anime.Choreographer.tick();
 			BattleShowtime.tick();
 			BattleMusic.tick();
 			ClassicBattles.tick();
@@ -73,6 +74,7 @@ public class CobblemonBattleShowtime implements ClientModInitializer {
 			com.mystaria.showtime.move.FieldEffects.reset();
 			com.mystaria.showtime.move.PokemonEffects.reset();
 			com.mystaria.showtime.move.anime.ShownPosition.reset();
+			com.mystaria.showtime.move.anime.Choreographer.reset();
 			BattleMusic.stop();
 			BattleCameraDirector.stop();
 			BattleShowtime.clear();

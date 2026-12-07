@@ -44,11 +44,7 @@ final class BattleCameraV2 {
 	}
 
 	interface Shot {
-		Frame frame(Field field, float t);
-	}
-
-	/** The battlefield this frame, from damped anchors. */
-	record Field(Vec3 local, Vec3 opponent, Vec3 center, Vec3 axis, Vec3 side, double gap, Entity localMon, Entity opponentMon) {
+		Frame frame(BattleField field, float t);
 	}
 
 	private static final float CHOOSING_MIN = 5.5f;
@@ -181,7 +177,7 @@ final class BattleCameraV2 {
 	 */
 	static void onSceneChange(float seconds, double reach, float shakeAmount, float shakeSeconds) {
 		long now = System.currentTimeMillis();
-		Field f = currentField;
+		BattleField f = currentField;
 		Vec3 fromEye = eye;
 		Vec3 fromLook = look;
 		float startDegrees = f != null && fromEye != null
@@ -256,7 +252,7 @@ final class BattleCameraV2 {
 		long nanos = System.nanoTime();
 		double dt = lastFrame == 0 ? 0 : Math.min(0.1, (nanos - lastFrame) / 1.0E9);
 		lastFrame = nanos;
-		Field field = field(stage, partialTick, dt);
+		BattleField field = field(stage, partialTick, dt);
 		if (field == null) {
 			return null;
 		}
@@ -299,7 +295,7 @@ final class BattleCameraV2 {
 		return lookAt(shown[0], shown[1]);
 	}
 
-	private static Field currentField;
+	private static BattleField currentField;
 
 	// =====================================================================
 	// Choosing shots
@@ -494,7 +490,7 @@ final class BattleCameraV2 {
 		};
 	}
 
-	private static Frame fallback(Field f) {
+	private static Frame fallback(BattleField f) {
 		Vec3 eye = f.center().add(f.side().scale(4.5 + f.gap() * 0.6)).add(0, 2.2, 0);
 		return new Frame(eye, f.center().add(0, 0.6, 0), subjects(f));
 	}
@@ -509,7 +505,7 @@ final class BattleCameraV2 {
 	 */
 	private static Shot pick(List<Supplier<Shot>> options) {
 		ClientLevel level = Minecraft.getInstance().level;
-		Field field = currentField;
+		BattleField field = currentField;
 		List<Shot> candidates = new ArrayList<>();
 		for (Supplier<Shot> option : options) {
 			candidates.add(option.get());
@@ -540,7 +536,7 @@ final class BattleCameraV2 {
 	 * People around the field (trainers, players watching, NPCs; not the Pokémon): the camera must not stand in them
 	 * or film through them (2026-11-09: a trainer's body filled half a shot).
 	 */
-	private static List<net.minecraft.world.phys.AABB> obstacles(ClientLevel level, Field field) {
+	private static List<net.minecraft.world.phys.AABB> obstacles(ClientLevel level, BattleField field) {
 		List<net.minecraft.world.phys.AABB> boxes = new ArrayList<>();
 		net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(field.center(), field.center()).inflate(24 + field.gap());
 		for (Entity entity : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, area,
@@ -550,7 +546,7 @@ final class BattleCameraV2 {
 		return boxes;
 	}
 
-	private static int score(ClientLevel level, Field field, Shot shot) {
+	private static int score(ClientLevel level, BattleField field, Shot shot) {
 		List<net.minecraft.world.phys.AABB> people = obstacles(level, field);
 		int score = 0;
 		for (float t : new float[] {0f, 2f, 5f}) {
@@ -599,7 +595,7 @@ final class BattleCameraV2 {
 	}
 
 	/** Something between the eye and what it looks at: the eye comes in front of it, on the subject's side. */
-	private static Vec3 springArm(ClientLevel level, Field field, Vec3 wanted, Vec3 look) {
+	private static Vec3 springArm(ClientLevel level, BattleField field, Vec3 wanted, Vec3 look) {
 		Vec3 toward = wanted.subtract(look);
 		double length = toward.length();
 		if (length < 1.0E-3) {
@@ -654,7 +650,7 @@ final class BattleCameraV2 {
 	// =====================================================================
 
 	/** The two active Pokémon, through anchors that follow them slowly; a switch (a far jump) snaps them. */
-	private static Field field(BattleStage stage, float partialTick, double dt) {
+	private static BattleField field(BattleStage stage, float partialTick, double dt) {
 		Entity localMon = stage.activePokemon(true);
 		Entity opponentMon = stage.activePokemon(false);
 		// The middle of each side's active Pokémon: both of them in doubles.
@@ -667,7 +663,7 @@ final class BattleCameraV2 {
 		anchorOpponent = follow(anchorOpponent, opponent, dt);
 		Vec3 axis = horizontal(anchorOpponent.subtract(anchorLocal));
 		Vec3 side = new Vec3(-axis.z, 0, axis.x);
-		return new Field(anchorLocal, anchorOpponent, anchorLocal.add(anchorOpponent).scale(0.5), axis, side,
+		return new BattleField(anchorLocal, anchorOpponent, anchorLocal.add(anchorOpponent).scale(0.5), axis, side,
 				Math.sqrt(anchorLocal.distanceToSqr(anchorOpponent)), localMon, opponentMon);
 	}
 
@@ -693,7 +689,7 @@ final class BattleCameraV2 {
 		return new Vec3[] {value, newVelocity};
 	}
 
-	private static List<Vec3> subjects(Field f) {
+	private static List<Vec3> subjects(BattleField f) {
 		return List.of(f.local().add(0, 0.6, 0), f.opponent().add(0, 0.6, 0));
 	}
 

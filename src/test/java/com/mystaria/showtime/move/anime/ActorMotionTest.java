@@ -1,0 +1,136 @@
+package com.mystaria.showtime.move.anime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+import net.minecraft.world.phys.Vec3;
+
+class ActorMotionTest {
+
+	private static final Vec3 HOME = new Vec3(0, 64, 0);
+
+	private static int ticksToArrive(ActorMotion motion, int limit) {
+		for (int i = 1; i <= limit; i++) {
+			motion.tick();
+			if (motion.shown().equals(motion.goal())) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	@Test
+	void aPokemonAtHomeStaysThere() {
+		ActorMotion motion = new ActorMotion(HOME);
+		for (int i = 0; i < 200; i++) {
+			assertFalse(motion.tick());
+		}
+		assertEquals(HOME, motion.shown());
+	}
+
+	@Test
+	void aCommandIsReachedFastAndExactly() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.command(new Vec3(5, 64, 0));
+		int ticks = ticksToArrive(motion, 40);
+		assertTrue(ticks > 0 && ticks <= 20, "arrived in " + ticks);
+		assertEquals(new Vec3(5, 64, 0), motion.shown());
+	}
+
+	@Test
+	void aPositionThatIsNotANumberSnapsHome() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.force(new Vec3(Double.NaN, 64, 0));
+		assertTrue(motion.tick());
+		assertEquals(HOME, motion.shown());
+	}
+
+	@Test
+	void aSpotAbsurdlyFarGlidesHome() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.force(new Vec3(40, 64, 0));
+		assertTrue(motion.tick());
+		assertEquals(HOME, motion.goal());
+		assertTrue(ticksToArrive(motion, 100) > 0);
+		assertEquals(HOME, motion.shown());
+	}
+
+	@Test
+	void aCommandTooFarIsRefused() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.command(new Vec3(0, 64, 30));
+		assertTrue(motion.tick());
+		assertEquals(HOME, motion.goal());
+	}
+
+	@Test
+	void leftAwayWithNoNewCommandItComesHome() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.command(new Vec3(3, 64, 0));
+		boolean called = false;
+		for (int i = 0; i <= ActorMotion.IDLE_LIMIT + 1 && !called; i++) {
+			called = motion.tick();
+		}
+		assertTrue(called);
+		assertEquals(HOME, motion.goal());
+	}
+
+	@Test
+	void aNewHomeIsFollowedWhenHeadingHome() {
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 moved = new Vec3(1, 64, 1);
+		motion.moveHome(moved);
+		assertEquals(moved, motion.goal());
+		assertTrue(ticksToArrive(motion, 40) > 0);
+		assertEquals(moved, motion.shown());
+	}
+
+	@Test
+	void theGlideGoesRoundATrainerInsteadOfThroughThem() {
+		// Home 8 blocks ahead, a trainer right in between: the model never enters the zone on its way.
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 trainer = new Vec3(4, 64, 0.1);
+		double zone = 2.5;
+		motion.avoid(java.util.List.of(trainer), zone);
+		motion.moveHome(new Vec3(8, 64, 0));
+		double closest = Double.MAX_VALUE;
+		for (int i = 0; i < 200 && !motion.shown().equals(motion.goal()); i++) {
+			motion.tick();
+			closest = Math.min(closest, Math.hypot(motion.shown().x - trainer.x, motion.shown().z - trainer.z));
+		}
+		assertEquals(new Vec3(8, 64, 0), motion.shown());
+		assertTrue(closest >= zone - 0.05, "came within " + closest);
+	}
+
+	@Test
+	void aClearWayIsStraight() {
+		ActorMotion motion = new ActorMotion(HOME);
+		motion.avoid(java.util.List.of(new Vec3(2, 64, 6)), 2.5);
+		Vec3 goal = new Vec3(4, 64, 0);
+		assertEquals(goal, motion.detour(HOME, goal));
+	}
+
+	@Test
+	void aModelCaughtInsideAZoneStepsOut() {
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 trainer = new Vec3(0.5, 64, 0);
+		motion.avoid(java.util.List.of(trainer), 2.5);
+		motion.moveHome(new Vec3(5, 64, 0));
+		for (int i = 0; i < 200 && !motion.shown().equals(motion.goal()); i++) {
+			motion.tick();
+		}
+		assertEquals(new Vec3(5, 64, 0), motion.shown());
+	}
+
+	@Test
+	void aNewHomeDoesNotCutACommand() {
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 target = new Vec3(4, 64, 0);
+		motion.command(target);
+		motion.moveHome(new Vec3(1, 64, 1));
+		assertEquals(target, motion.goal());
+	}
+}
