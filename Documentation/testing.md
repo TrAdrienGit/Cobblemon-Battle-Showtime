@@ -9,7 +9,8 @@
 JDK 25 to run Gradle, Java 21 bytecode. The jar is `build/libs/cobblemon-battle-showtime-<version>.jar` (not the
 `-sources` one). `./gradlew build publishToMavenLocal` when a dependent mod must compile against it.
 
-There are no automated tests: the mod is visual and depends on real server packets. Testing is in game.
+`./gradlew test` runs the unit tests (JUnit 5, `src/test`): pure logic only, today the anime movement's state
+(`move.anime`). Everything else is visual and depends on real server packets: it is tested in game.
 
 ## Test setups
 

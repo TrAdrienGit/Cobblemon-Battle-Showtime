@@ -30,6 +30,8 @@ import net.minecraft.world.phys.Vec3;
 import com.mystaria.showtime.api.BattleStage;
 import com.mystaria.showtime.battle.BattleCameraDirector;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Lasting effects on the battlefield (2026-11-02), drawn for as long as they last — whatever set them, a move or
  * an ability. Cobblemon announces each start and end to the client as a battle message, read here:
@@ -171,7 +173,7 @@ public final class FieldEffects {
 		Vec3 found = null;
 		if (stage != null) {
 			Entity active = stage.activePokemon(side == Side.ALLY);
-			found = active != null ? active.position() : stage.trainerPosition(side == Side.ALLY);
+			found = active != null ? ShownPosition.feet(active) : stage.trainerPosition(side == Side.ALLY);
 		}
 		return found;
 	}

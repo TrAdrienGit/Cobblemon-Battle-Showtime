@@ -15,6 +15,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Plan P1.2: a Poké Ball opening in battle, as in the games — a flash in the ball's colour hides the Pokémon while
  * Cobblemon grows it, with rays, a column of light, shockwaves on the ground and rising motes. Added to Cobblemon's own
@@ -112,7 +114,7 @@ public final class BallOpening {
 
 	private static void draw(VertexConsumer out, Matrix4f m, Opening opening, float t, Vec3 camera, float partialTick) {
 		PokemonEntity entity = opening.entity;
-		Vec3 feet = entity.getPosition(partialTick);
+		Vec3 feet = ShownPosition.feet(entity, partialTick);
 		float size = Mth.clamp(entity.getBbHeight(), 1f, 4f);
 		Vec3 center = feet.add(0, size / 2, 0);
 		int color = opening.color;

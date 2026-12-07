@@ -19,6 +19,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Signature motifs, second batch (2026-11-26): the moves ranked 51 to 100 in Smogon National Dex usage, each with a
  * drawing of its own, built on the helpers of {@link Signatures}. Elemental punches wear their element (ice, fire,
@@ -119,7 +121,7 @@ final class Signatures2 {
 			case "sludgewave" -> {
 				if (phase.equals("wind") && c.k() < 0.9f) {
 					RandomSource random = c.random();
-					Vec3 centre = c.move().user().position();
+					Vec3 centre = ShownPosition.feet(c.move().user());
 					float r = sludgeRadius(c);
 					double angle = random.nextDouble() * Mth.TWO_PI;
 					level.addParticle(ParticleTypes.WITCH, centre.x + Math.cos(angle) * r, centre.y + 0.6, centre.z + Math.sin(angle) * r, 0, 0.1, 0);
@@ -378,9 +380,9 @@ final class Signatures2 {
 			Entity user = c.move().user();
 			float fade = c.fade(0.15f, 0.1f);
 			float w = user.getBbWidth() * 0.6f + 0.3f;
-			flames(c, user.position(), w, user.getBbHeight() * 1.2f, 12, s, fade);
+			flames(c, ShownPosition.feet(user), w, user.getBbHeight() * 1.2f, 12, s, fade);
 			float pulse = (c.t() * 0.12f) % 1f;
-			Draw.ring(c.glow(), c.m(), user.position().add(0, 0.07, 0), UP, (w + 0.3f + 1.5f * pulse) * s, 0.2f * s, c.accent(), op(200 * fade * (1 - pulse)));
+			Draw.ring(c.glow(), c.m(), ShownPosition.feet(user).add(0, 0.07, 0), UP, (w + 0.3f + 1.5f * pulse) * s, 0.2f * s, c.accent(), op(200 * fade * (1 - pulse)));
 			Draw.halo(c.glow(), c.m(), c.userCentre(), c.camera(), w, (w + 1.4f) * s, c.color(), op(110 * fade));
 			return;
 		}
@@ -468,7 +470,7 @@ final class Signatures2 {
 		Entity user = c.move().user();
 		if (!phase(c).equals("hit")) {
 			float fade = phase(c).equals("wind") ? c.fade(0.2f, 0.05f) : 1;
-			Vec3 base = user.position();
+			Vec3 base = ShownPosition.feet(user);
 			float r = user.getBbWidth() * 0.65f + 0.25f * s;
 			for (int j = 0; j < 2; j++) {
 				Vec3[] pts = new Vec3[20];
@@ -599,7 +601,7 @@ final class Signatures2 {
 	}
 
 	private static Vec3 surfFront(Context c) {
-		Vec3 start = c.move().user().position().subtract(flat(c.toTarget()).scale(0.8));
+		Vec3 start = ShownPosition.feet(c.move().user()).subtract(flat(c.toTarget()).scale(0.8));
 		Vec3 end = c.move().aimFeet().add(flat(c.toTarget()).scale(1.5));
 		return start.lerp(end, ease(seg(c.k(), 0.15f, 0.95f)));
 	}
@@ -712,7 +714,7 @@ final class Signatures2 {
 		if (phase(c).equals("wind")) {
 			Entity user = c.move().user();
 			float fade = c.fade(0.15f, 0.1f);
-			flames(c, user.position(), user.getBbWidth() * 0.6f + 0.3f, user.getBbHeight() * 1.3f, 16, s, fade);
+			flames(c, ShownPosition.feet(user), user.getBbWidth() * 0.6f + 0.3f, user.getBbHeight() * 1.3f, 16, s, fade);
 			Draw.halo(c.glow(), c.m(), c.userCentre(), c.camera(), 0, (user.getBbWidth() + 1.6f) * s, c.accent(), op(130 * fade));
 			return;
 		}
@@ -768,7 +770,7 @@ final class Signatures2 {
 		Entity user = c.move().user();
 		if (!phase(c).equals("hit")) {
 			float fade = phase(c).equals("wind") ? c.fade(0.15f, 0.05f) : 1;
-			flames(c, user.position(), user.getBbWidth() * 0.6f + 0.25f, user.getBbHeight() * 1.2f, 18, s, fade);
+			flames(c, ShownPosition.feet(user), user.getBbWidth() * 0.6f + 0.25f, user.getBbHeight() * 1.2f, 18, s, fade);
 			Draw.halo(c.glow(), c.m(), c.userCentre(), c.camera(), 0, (user.getBbWidth() + 1.3f) * s, c.color(), op(150 * fade));
 			return;
 		}
@@ -1220,7 +1222,7 @@ final class Signatures2 {
 		float s = c.size();
 		float w = user.getBbWidth() * 0.6f + 0.3f;
 		float h = user.getBbHeight();
-		Vec3 base = user.position();
+		Vec3 base = ShownPosition.feet(user);
 		float gone = seg(c.k(), 0.88f, 1f);
 		BlockState iron = Blocks.IRON_BLOCK.defaultBlockState();
 		for (int i = 0; i < 8; i++) {
@@ -1409,7 +1411,7 @@ final class Signatures2 {
 			float p = ((c.t() * 0.04f) + i / 12f) % 1f;
 			double angle = i * 2.4 + c.t() * 0.1;
 			double r = user.getBbWidth() * 0.6 + 0.6 * s;
-			Vec3 at = user.position().add(Math.cos(angle) * r, p * user.getBbHeight() * 1.6, Math.sin(angle) * r);
+			Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * r, p * user.getBbHeight() * 1.6, Math.sin(angle) * r);
 			twinkle(c, at, 0.25f * s, i % 2 == 0 ? c.accent() : 0xFFFFFF, op(230 * fade * bell(p)));
 		}
 	}
@@ -1474,7 +1476,7 @@ final class Signatures2 {
 				double p = i / 17.0;
 				double angle = -c.t() * 0.6 - p * 8;
 				double r = (user.getBbWidth() * 0.7 + 0.3) * (1 - leave * 0.6);
-				pts[i] = user.position().add(Math.cos(angle) * r, p * user.getBbHeight() * 1.3, Math.sin(angle) * r);
+				pts[i] = ShownPosition.feet(user).add(Math.cos(angle) * r, p * user.getBbHeight() * 1.3, Math.sin(angle) * r);
 			}
 			ribbon(c, pts, 0.12f * s, 0.12f * s, c.color(), 230 * bell(leave), 100 * bell(leave));
 		}
@@ -1566,7 +1568,7 @@ final class Signatures2 {
 	private static void rest(Context c) {
 		Entity user = c.move().user();
 		float s = c.size();
-		Vec3 head = user.position().add(0, user.getBbHeight() * 0.9, 0);
+		Vec3 head = ShownPosition.feet(user).add(0, user.getBbHeight() * 0.9, 0);
 		float fade = c.fade(0.1f, 0.2f);
 		Draw.halo(c.glow(), c.m(), c.userCentre(), c.camera(), 0, (user.getBbWidth() + 1.2f) * s, c.color(), op(90 * fade));
 		Vec3[] b = c.screen(head);
@@ -1590,7 +1592,7 @@ final class Signatures2 {
 		if (heal > 0 && heal < 1) {
 			for (int i = 0; i < 6; i++) {
 				double angle = i * 1.05;
-				Vec3 at = user.position().add(Math.cos(angle) * user.getBbWidth() * 0.7, heal * user.getBbHeight() * 1.3, Math.sin(angle) * user.getBbWidth() * 0.7);
+				Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * user.getBbWidth() * 0.7, heal * user.getBbHeight() * 1.3, Math.sin(angle) * user.getBbWidth() * 0.7);
 				twinkle(c, at, 0.3f * s, 0xB0FFB0, op(230 * bell(heal)));
 			}
 		}
@@ -1600,7 +1602,7 @@ final class Signatures2 {
 	private static void teleport(Context c) {
 		Entity user = c.move().user();
 		float s = c.size();
-		Vec3 base = user.position();
+		Vec3 base = ShownPosition.feet(user);
 		float h = user.getBbHeight();
 		float r = user.getBbWidth() * 0.7f + 0.3f * s;
 		for (int i = 0; i < 4; i++) {
@@ -1624,7 +1626,7 @@ final class Signatures2 {
 	/** Trick Room: a wireframe room unfolding round the whole field, twisting as it settles, a grid on its floor. */
 	private static void trickRoom(Context c) {
 		float s = c.size();
-		Vec3 a = c.move().user().position();
+		Vec3 a = ShownPosition.feet(c.move().user());
 		Vec3 b = c.move().aimFeet();
 		Vec3 centre = a.lerp(b, 0.5);
 		float half = (float) (flatDist(a, b) * 0.5 + 2.5);
@@ -1699,7 +1701,7 @@ final class Signatures2 {
 			Draw.halo(c.glow(), c.m(), at, c.camera(), 0, (1 + q) * 1.3f * s, c.color(), op(200 * (1 - q)));
 			return;
 		}
-		Vec3 centre = c.move().user().position();
+		Vec3 centre = ShownPosition.feet(c.move().user());
 		float r = sludgeRadius(c);
 		float fade = 1 - seg(c.k(), 0.8f, 1f);
 		float h = 1.4f * s * Math.min(1, c.k() * 4);

@@ -6,6 +6,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /** One move being played by Showtime in place of Cobblemon's particles (see {@link MoveEffects}). */
 public abstract class MoveEffect {
 
@@ -46,6 +48,6 @@ public abstract class MoveEffect {
 
 	/** A point in the middle of the entity's body. */
 	protected static Vec3 bodyCentre(Entity entity) {
-		return entity.position().add(0, entity.getBbHeight() * 0.5, 0);
+		return ShownPosition.centre(entity);
 	}
 }

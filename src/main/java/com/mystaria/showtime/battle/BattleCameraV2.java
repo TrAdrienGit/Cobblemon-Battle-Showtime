@@ -17,6 +17,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 import com.mystaria.showtime.api.BattleStage;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * The battle camera, second version (2026-11-09), after Pokémon Battle Revolution's: low shots at the Pokémon's height,
  * each one drifting slowly (dolly, orbit, push-in), joined by clean cuts rather than long flights across the field. A
@@ -388,8 +390,8 @@ final class BattleCameraV2 {
 			if (user == null || target == null) {
 				return fallback(f);
 			}
-			Vec3 from = user.position();
-			Vec3 to = target.position();
+			Vec3 from = ShownPosition.feet(user);
+			Vec3 to = ShownPosition.feet(target);
 			double size = size(user);
 			Vec3 forward = horizontal(to.subtract(from));
 			Vec3 right = new Vec3(-forward.z, 0, forward.x);
@@ -408,8 +410,8 @@ final class BattleCameraV2 {
 			if (user == null || target == null) {
 				return fallback(f);
 			}
-			Vec3 from = user.position();
-			Vec3 to = target.position();
+			Vec3 from = ShownPosition.feet(user);
+			Vec3 to = ShownPosition.feet(target);
 			Vec3 mid = from.lerp(to, 0.4);
 			Vec3 forward = horizontal(to.subtract(from));
 			Vec3 right = new Vec3(-forward.z, 0, forward.x);
@@ -425,7 +427,7 @@ final class BattleCameraV2 {
 			if (target.isRemoved()) {
 				return fallback(f);
 			}
-			Vec3 at = target.position();
+			Vec3 at = ShownPosition.feet(target);
 			Vec3 facing = at.distanceToSqr(f.local()) < at.distanceToSqr(f.opponent()) ? f.opponent() : f.local();
 			double size = size(target);
 			Vec3 forward = horizontal(facing.subtract(at));
@@ -442,7 +444,7 @@ final class BattleCameraV2 {
 			if (target.isRemoved()) {
 				return fallback(f);
 			}
-			Vec3 at = target.position();
+			Vec3 at = ShownPosition.feet(target);
 			double size = size(target);
 			Vec3 right = f.side();
 			double distance = 3.2 + size * 1.8;
@@ -464,7 +466,7 @@ final class BattleCameraV2 {
 			if (entity == null || entity.isRemoved()) {
 				return fallback(f);
 			}
-			Vec3 at = entity.position();
+			Vec3 at = ShownPosition.feet(entity);
 			Vec3 facing = at.distanceToSqr(f.local()) < at.distanceToSqr(f.opponent()) ? f.opponent() : f.local();
 			double size = size(entity);
 			Vec3 forward = horizontal(facing.subtract(at));
@@ -480,7 +482,7 @@ final class BattleCameraV2 {
 	/** A knock-out: low, close, slowly pulling back. */
 	private static Shot knockOut(Entity entity, int sideSign) {
 		return (f, t) -> {
-			Vec3 at = entity.position();
+			Vec3 at = ShownPosition.feet(entity);
 			Vec3 facing = at.distanceToSqr(f.local()) < at.distanceToSqr(f.opponent()) ? f.opponent() : f.local();
 			double size = size(entity);
 			Vec3 forward = horizontal(facing.subtract(at));

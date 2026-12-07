@@ -42,6 +42,7 @@ Everything else is internal and may change at any time. All calls on the client 
 | `addButton(BattleButton)` | Add a button to the battle-screen panel. |
 | `registerIntro(CustomIntro)` | (1.2.0) Add an intro of your own after Showtime's: it is listed in the menu, picked like the others, and played by name. |
 | `setUnlocks(BiPredicate<String, String>)` | (1.2.0) Which reserved content the local player may use, asked with `INTRO` or `AMBIANCE` and an id. Reserved content is otherwise hidden from the menus and never picked; content you impose on a battle plays anyway. Default: nothing unlocked. |
+| `shownPosition(Entity, float)` | (2026-12-07) Where a Pokémon is shown, its feet between two ticks. The anime-style movement (in progress, see `anime-movement-plan.md`) draws a battling Pokémon away from its entity, which stays where the server put it: anything drawn on a Pokémon aims here. Any other entity, or a Pokémon no battle moves, gets its own position. |
 | `enableLobbyMusic()` | Turn on the `lobby` music track for your battle lobby: its tab shows in the music menus, and `BattleMusic.play(BattleMusic.Track.LOBBY)` plays it (with fades, volume, favourites). Showtime alone never plays it. |
 
 ## `CustomIntro` and `IntroContext` (1.2.0)

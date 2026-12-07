@@ -15,6 +15,8 @@ import net.minecraft.world.phys.Vec3;
 
 import com.mystaria.showtime.api.BattleStage;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Staged camera during a battle (2026-10-05): the match is filmed, on the {@link BattleStage} its scene gives.
  *
@@ -94,6 +96,10 @@ public final class BattleCameraDirector {
 		wasHidden = hidden();
 		battleKind = kind;
 		openingPending = true;
+		if (stage != battleStage) {
+			com.mystaria.showtime.move.anime.ShownPosition.end(stage);
+		}
+		com.mystaria.showtime.move.anime.ShownPosition.begin(battleStage);
 		stage = battleStage;
 		battleActive = battleStage != null;
 		shot = null;
@@ -117,6 +123,7 @@ public final class BattleCameraDirector {
 
 	public static void stop() {
 		battleActive = false;
+		com.mystaria.showtime.move.anime.ShownPosition.end(stage);
 		stage = null;
 		shot = null;
 		previous = null;
@@ -271,7 +278,7 @@ public final class BattleCameraDirector {
 
 	private static Shot following(Entity entity) {
 		return (field, t) -> {
-			Vec3 at = entity.position();
+			Vec3 at = ShownPosition.feet(entity);
 			Vec3 other = at.distanceToSqr(field.local()) < at.distanceToSqr(field.opponent()) ? field.opponent() : field.local();
 			return closeUpPose(at, other, entity, t);
 		};
@@ -456,7 +463,7 @@ public final class BattleCameraDirector {
 			if (entity == null) {
 				return lookAt(field.center().add(field.side().scale(6)).add(0, 2, 0), field.center());
 			}
-			Vec3 at = entity.position();
+			Vec3 at = ShownPosition.feet(entity);
 			Vec3 other = at.distanceToSqr(field.local()) < at.distanceToSqr(field.opponent()) ? field.opponent() : field.local();
 			return closeUpPose(at, other, entity, t);
 		};
@@ -479,8 +486,8 @@ public final class BattleCameraDirector {
 			if (user == null || target == null) {
 				return lookAt(field.center().add(field.side().scale(6)).add(0, 2, 0), field.center());
 			}
-			Vec3 from = user.position();
-			Vec3 to = target.position();
+			Vec3 from = ShownPosition.feet(user);
+			Vec3 to = ShownPosition.feet(target);
 			Vec3 forward = horizontal(to.subtract(from));
 			Vec3 right = new Vec3(-forward.z, 0, forward.x);
 			double size = Math.max(user.getBbHeight(), user.getBbWidth());

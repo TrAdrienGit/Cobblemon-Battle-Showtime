@@ -11,10 +11,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 import com.mystaria.showtime.move.MoveLunge;
+import com.mystaria.showtime.move.anime.ShownPosition;
 
-/** Moves the model of a Pokémon using a move without an attack animation ({@link MoveLunge}). */
+/**
+ * Moves the model of a Pokémon: to where the anime-style movement shows it ({@link ShownPosition}), then the lunge of
+ * a move without an attack animation ({@link MoveLunge}).
+ */
 @Mixin(LivingEntityRenderer.class)
 abstract class PokemonLungeRenderMixin {
 
@@ -22,6 +27,10 @@ abstract class PokemonLungeRenderMixin {
 			at = @At("HEAD"))
 	private void showtime$lunge(LivingEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
 		if (entity instanceof PokemonEntity) {
+			Vec3 offset = ShownPosition.offset(entity, partialTick);
+			if (offset != Vec3.ZERO) {
+				pose.translate(offset.x, offset.y, offset.z);
+			}
 			MoveLunge.apply(entity, pose, partialTick);
 		}
 	}

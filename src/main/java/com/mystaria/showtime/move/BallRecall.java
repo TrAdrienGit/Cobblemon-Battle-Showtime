@@ -16,6 +16,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Plan P1.3: a Pokémon called back in battle — it dissolves into motes drawn along Cobblemon's own beam to its trainer,
  * a ring closes in around it and a spark marks the ball's return. Added to Cobblemon's beam, on this client only.
@@ -46,7 +48,7 @@ public final class BallRecall {
 			this.entity = entity;
 			this.thrower = thrower;
 			this.color = color;
-			this.feet = entity.position();
+			this.feet = ShownPosition.feet(entity);
 			this.size = Mth.clamp(entity.getBbHeight(), 1f, 4f);
 		}
 	}
@@ -64,7 +66,7 @@ public final class BallRecall {
 	public static void tick() {
 		PLAYING.removeIf(recall -> {
 			if (!recall.entity.isRemoved()) {
-				recall.feet = recall.entity.position();
+				recall.feet = ShownPosition.feet(recall.entity);
 			}
 			return ++recall.age > (recall.knockedOut ? KNOCK_OUT_TICKS : TICKS);
 		});

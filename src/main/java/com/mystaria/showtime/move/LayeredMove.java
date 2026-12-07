@@ -11,6 +11,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * A move drawn from its {@link MoveSpec}: its layers, each a {@link Motifs motif} in one phase, on Cobblemon's own
  * timeline. The user winds up ({@code wind}), the effect travels ({@code travel}), and the hit ({@code hit}) lands on
@@ -174,7 +176,7 @@ final class LayeredMove extends MoveEffect {
 	// ---------------------------------------------------------------- where
 
 	Vec3 mouth() {
-		Vec3 base = user.position().add(0, user.getBbHeight() * 0.62, 0);
+		Vec3 base = ShownPosition.feet(user).add(0, user.getBbHeight() * 0.62, 0);
 		Vec3 toward = aim().subtract(base).multiply(1, 0, 1);
 		toward = toward.lengthSqr() < 1.0E-4 ? user.getViewVector(1f).multiply(1, 0, 1) : toward;
 		toward = toward.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : toward.normalize();
@@ -188,11 +190,11 @@ final class LayeredMove extends MoveEffect {
 		if (targetPoint != null) {
 			return targetPoint;
 		}
-		return user.position().add(user.getViewVector(1f).multiply(6, 0, 6)).add(0, user.getBbHeight() * 0.5, 0);
+		return ShownPosition.feet(user).add(user.getViewVector(1f).multiply(6, 0, 6)).add(0, user.getBbHeight() * 0.5, 0);
 	}
 
 	Vec3 aimFeet() {
-		return target != null && !target.isRemoved() ? target.position() : aim().subtract(0, 0.6, 0);
+		return target != null && !target.isRemoved() ? ShownPosition.feet(target) : aim().subtract(0, 0.6, 0);
 	}
 
 	float targetWidth() {

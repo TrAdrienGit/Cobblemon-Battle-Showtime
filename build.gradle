@@ -78,6 +78,15 @@ dependencies {
 
 	// playerAnimator (KosmX): optional, the trainers' emotes. Emotecraft ships it; Showtime only compiles against it.
 	modCompileOnly "dev.kosmx.player-anim:player-animation-lib-fabric:${project.player_anim_version}"
+
+	// JUnit: pure-logic classes only (the anime movement's state); rendering stays checked in game (testing.md).
+	testImplementation platform('org.junit:junit-bom:5.11.3')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
 }
 
 processResources {

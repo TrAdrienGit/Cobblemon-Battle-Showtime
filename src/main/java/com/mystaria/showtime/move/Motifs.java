@@ -27,6 +27,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * The shapes moves are made of (M2, 2026-11-01: physical moves are blows up close, special ones travel; each move
  * its own look). A move stacks a few of them ({@link MoveSpec.Layer}), each in one phase; {@code k} runs 0 → 1 over the
@@ -130,7 +132,7 @@ final class Motifs {
 					for (int i = 0; i < 2; i++) {
 						double angle = random.nextDouble() * Math.PI * 2;
 						double r = user.getBbWidth() * 0.6 + 0.2;
-						Vec3 at = user.position().add(Math.cos(angle) * r, random.nextDouble() * user.getBbHeight(), Math.sin(angle) * r);
+						Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * r, random.nextDouble() * user.getBbHeight(), Math.sin(angle) * r);
 						level.addParticle(p, at.x, at.y, at.z, 0, c.layer().motif.equals("heal") ? 0.08 : 0.03, 0);
 					}
 				}
@@ -675,7 +677,7 @@ final class Motifs {
 
 	/** A shadow stretching from the user to under the target, a claw of darkness rising out of it (Shadow Sneak). */
 	private static void shadowHand(Context c) {
-		Vec3 from = c.move().user().position().add(0, 0.05, 0);
+		Vec3 from = ShownPosition.feet(c.move().user()).add(0, 0.05, 0);
 		Vec3 to = c.move().aimFeet().add(0, 0.05, 0);
 		float reach = Mth.clamp(c.k() * 2.5f, 0, 1);
 		float fade = 1 - Mth.clamp((c.k() - 0.6f) / 0.4f, 0, 1);
@@ -701,7 +703,7 @@ final class Motifs {
 		for (int i = 0; i < 10; i++) {
 			double angle = i * 0.63 + c.t() * 0.3;
 			double phase = (c.t() * 0.08 + i * 0.37) % 1;
-			Vec3 base = user.position().add(Math.cos(angle) * r * 0.7, phase * user.getBbHeight() * 1.2, Math.sin(angle) * r * 0.7);
+			Vec3 base = ShownPosition.feet(user).add(Math.cos(angle) * r * 0.7, phase * user.getBbHeight() * 1.2, Math.sin(angle) * r * 0.7);
 			Draw.streak(c.glow(), c.m(), base.add(0, 0.5 * c.size(), 0), base, c.camera(), 0.12f * c.size(), c.accent(), (int) (200 * fade * Math.sin(phase * Math.PI)));
 		}
 	}
@@ -712,7 +714,7 @@ final class Motifs {
 		float fade = c.fade(0.15f, 0.25f);
 		float r = user.getBbWidth() * 0.8f + 0.3f * c.size();
 		for (int i = 0; i < 3; i++) {
-			Vec3 at = user.position().add(0, user.getBbHeight() * (0.25 + i * 0.25), 0);
+			Vec3 at = ShownPosition.feet(user).add(0, user.getBbHeight() * (0.25 + i * 0.25), 0);
 			Draw.arc(c.glow(), c.m(), at, new Vec3(1, 0, 0), new Vec3(0, 0, 1), r, c.t() * 0.9f + i * 2, c.t() * 0.9f + i * 2 + 4.5f, 1f, 0.15f * c.size(), i == 1 ? c.accent() : c.color(), (int) (220 * fade));
 		}
 	}
@@ -1021,7 +1023,7 @@ final class Motifs {
 
 	/** A wave rising and rolling from the user over the target (Surf, Sludge Wave). */
 	private static void wave(Context c) {
-		Vec3 from = c.move().user().position();
+		Vec3 from = ShownPosition.feet(c.move().user());
 		Vec3 to = c.move().aimFeet();
 		Vec3 dir = to.subtract(from).multiply(1, 0, 1).normalize();
 		Vec3 side = dir.cross(new Vec3(0, 1, 0)).normalize();
@@ -1135,7 +1137,7 @@ final class Motifs {
 
 	/** Earthquake: the ground pulses outward from the user in rings, and cracks open under the target. */
 	private static void quake(Context c) {
-		Vec3 feet = c.move().user().position().add(0, 0.05, 0);
+		Vec3 feet = ShownPosition.feet(c.move().user()).add(0, 0.05, 0);
 		double reach = feet.distanceTo(c.move().aimFeet()) + 3;
 		for (int i = 0; i < 4; i++) {
 			float p = c.k() * 1.4f - i * 0.15f;
@@ -1334,7 +1336,7 @@ final class Motifs {
 		for (int i = 0; i < blades; i++) {
 			double angle = Math.PI * 2 * i / blades + c.t() * 0.25;
 			double radius = r * (1.3 - 0.5 * c.k());
-			Vec3 at = user.position().add(Math.cos(angle) * radius, user.getBbHeight() * (0.3 + 0.6 * c.k()), Math.sin(angle) * radius);
+			Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * radius, user.getBbHeight() * (0.3 + 0.6 * c.k()), Math.sin(angle) * radius);
 			item(c, stack(c, Items.IRON_SWORD), at, 1.1f * c.size() * fade, (float) -Math.toDegrees(angle), 0, 135);
 			Draw.halo(c.glow(), c.m(), at, c.camera(), 0, 0.4f * c.size(), c.color(), (int) (120 * fade));
 		}
@@ -1350,7 +1352,7 @@ final class Motifs {
 			for (int i = 0; i <= 30; i++) {
 				double p = i / 30.0;
 				double angle = p * 12 + c.t() * 0.4 + strand * Math.PI;
-				Vec3 at = user.position().add(Math.cos(angle) * r, p * user.getBbHeight() * 1.3, Math.sin(angle) * r);
+				Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * r, p * user.getBbHeight() * 1.3, Math.sin(angle) * r);
 				if (last != null && p < c.k() * 1.6) {
 					Draw.streak(c.glow(), c.m(), at, last, c.camera(), 0.08f * c.size(), strand == 0 ? c.color() : c.accent(), (int) (220 * fade));
 				}
@@ -1367,7 +1369,7 @@ final class Motifs {
 		Draw.halo(c.glow(), c.m(), c.userCentre(), c.camera(), 0, r * 1.6f, c.color(), (int) (110 * fade));
 		for (int i = 0; i < 3; i++) {
 			float p = ((c.t() * 0.04f) + i / 3f) % 1f;
-			Draw.ring(c.glow(), c.m(), user.position().add(0, p * user.getBbHeight() * 1.2, 0), new Vec3(0, 1, 0), r * (1 - 0.3f * p), 0.1f * c.size(), c.accent(), (int) (220 * fade * (1 - p)));
+			Draw.ring(c.glow(), c.m(), ShownPosition.feet(user).add(0, p * user.getBbHeight() * 1.2, 0), new Vec3(0, 1, 0), r * (1 - 0.3f * p), 0.1f * c.size(), c.accent(), (int) (220 * fade * (1 - p)));
 		}
 	}
 
@@ -1395,7 +1397,7 @@ final class Motifs {
 		for (int i = 0; i < 12; i++) {
 			float p = ((c.t() * 0.035f) + i / 12f) % 1f;
 			double angle = i * 2.4;
-			Vec3 at = user.position().add(Math.cos(angle) * r, p * user.getBbHeight() * 1.4, Math.sin(angle) * r);
+			Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * r, p * user.getBbHeight() * 1.4, Math.sin(angle) * r);
 			Vec3[] b = c.screen(at);
 			int alpha = (int) (230 * fade * Math.sin(p * Math.PI));
 			Draw.streak(c.glow(), c.m(), at.add(b[1].scale(0.15)), at.subtract(b[1].scale(0.15)), c.camera(), 0.04f * c.size(), c.accent(), alpha);

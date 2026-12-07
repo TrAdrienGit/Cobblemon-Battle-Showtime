@@ -386,4 +386,13 @@ public final class ShowtimeHooks {
 	public static List<BattleButton> buttons() {
 		return buttons;
 	}
+
+	/**
+	 * Where a Pokémon is shown, its feet between two ticks (2026-12-07): the anime-style movement draws a battling Pokémon
+	 * away from its entity, which stays where the server put it. A mod drawing anything on a Pokémon (a label, a beam,
+	 * an effect) aims here, not at the entity's own position. Any other entity gets its own position.
+	 */
+	public static net.minecraft.world.phys.Vec3 shownPosition(net.minecraft.world.entity.Entity entity, float partialTick) {
+		return com.mystaria.showtime.move.anime.ShownPosition.feet(entity, partialTick);
+	}
 }

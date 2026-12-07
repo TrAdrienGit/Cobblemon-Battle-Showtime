@@ -34,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
 import com.mystaria.showtime.api.BattleStage;
 import com.mystaria.showtime.battle.BattleCameraDirector;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Lasting effects on one Pokémon (2026-11-02): Substitute, Leech Seed, confusion, Taunt, Encore, Yawn, Perish
  * Song, Stockpile, Curse, Ingrain, Aqua Ring, Focus Energy, Magnet Rise, Charge, Salt Cure, Protosynthesis and Quark
@@ -139,9 +141,11 @@ public final class PokemonEffects {
 		MoveEffects.spawnCobblemonParticle(
 				new com.cobblemon.mod.common.net.messages.client.effect.SpawnSnowstormEntityParticlePacket(
 						net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobblemon", "firespin_target"),
-						entity.getId(), List.of("root"), null, List.of()));		net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getOptional(
+						entity.getId(), List.of("root"), null, List.of()));
+		Vec3 at = ShownPosition.feet(entity);
+		net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getOptional(
 				net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobblemon", "move.firespin.target"))
-				.ifPresent(sound -> mc.level.playLocalSound(entity.getX(), entity.getY(), entity.getZ(), sound,
+				.ifPresent(sound -> mc.level.playLocalSound(at.x, at.y, at.z, sound,
 						net.minecraft.sounds.SoundSource.NEUTRAL, 1f, 1f, false));
 	}
 
@@ -256,8 +260,9 @@ public final class PokemonEffects {
 			if (particle != null) {
 				double angle = RANDOM.nextDouble() * Math.PI * 2;
 				double r = entity.getBbWidth() * 0.6 + 0.2;
-				level.addParticle(particle, entity.getX() + Math.cos(angle) * r, entity.getY() + RANDOM.nextDouble() * entity.getBbHeight(),
-						entity.getZ() + Math.sin(angle) * r, 0, 0.03, 0);
+				Vec3 feet = ShownPosition.feet(entity);
+				level.addParticle(particle, feet.x + Math.cos(angle) * r, feet.y + RANDOM.nextDouble() * entity.getBbHeight(),
+						feet.z + Math.sin(angle) * r, 0, 0.03, 0);
 			}
 		}
 	}
@@ -290,7 +295,7 @@ public final class PokemonEffects {
 	private static void draw(VertexConsumer glow, Matrix4f m, Vec3 camera, Entity e, Lasting lasting, float t, float appear) {
 		float w = e.getBbWidth() * 0.6f + 0.25f;
 		float h = e.getBbHeight();
-		Vec3 feet = e.position();
+		Vec3 feet = ShownPosition.feet(e);
 		Vec3 centre = feet.add(0, h * 0.5, 0);
 		Vec3 head = feet.add(0, h + 0.35, 0);
 		int a = (int) (220 * appear);

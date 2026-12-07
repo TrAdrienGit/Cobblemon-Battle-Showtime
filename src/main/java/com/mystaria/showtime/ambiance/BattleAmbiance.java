@@ -39,6 +39,8 @@ import net.minecraft.world.phys.Vec3;
 import com.mystaria.showtime.api.ShowtimeHooks;
 import com.mystaria.showtime.config.ShowtimeConfig;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Plays an {@link Ambiance} around a battle's field (phases A1-A2, 2026-10-30), on this
  * client only, from the battle's start to its end — then the world is exactly as before: everything is drawn or read
@@ -8036,7 +8038,7 @@ for (int fx = -1; fx <= 1; fx++) {
 			if (pokemon == null || pokemon.isRemoved()) {
 				continue;
 			}
-			Vec3 target = pokemon.position().subtract(center);
+			Vec3 target = ShownPosition.feet(pokemon).subtract(center);
 			if (target.horizontalDistance() > fieldRadius * 1.5) {
 				continue;
 			}

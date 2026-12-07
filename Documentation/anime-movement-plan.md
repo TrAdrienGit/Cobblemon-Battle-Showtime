@@ -1,7 +1,11 @@
 # Anime-style movement: plan
 
-Status: **design agreed, not started** (2026-12-07). Nothing is built yet. Starting point: the design notes of the same
-day, rewritten against the code.
+Status: **step 0 done and checked in game** (2026-12-07); next: step 1: `move.anime.ShownPosition` is read by every
+effect, camera shot and ambiance aiming at a Pokémon, and the render mixin draws the model there; each staged battle has
+its own `BattleMovement` (begun and ended with `BattleCameraDirector.start` / `stop`); offsets are always zero, so
+nothing looks different. Trainers, the field frame (`BattleStage.sidePosition`) and the hall reflections (drawn through
+the renderer, which adds the offset itself) keep the entity's own position. Starting point: the design notes of the
+same day, rewritten against the code.
 
 ## 1. Goal
 

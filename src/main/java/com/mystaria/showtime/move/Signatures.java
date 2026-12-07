@@ -26,6 +26,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * Signature motifs (2026-11-26): one drawing of its own for each of the most played moves (Smogon National Dex, first
  * batch of 50), where the shared {@link Motifs} read faint, generic or too alike. Each is named after its move and
@@ -161,7 +163,7 @@ final class Signatures {
 	 * field (a second, weaker wave after the first), jolting the target as the front passes under it.
 	 */
 	static void earthquake(Context c) {
-		Vec3 centre = c.move().user().position();
+		Vec3 centre = ShownPosition.feet(c.move().user());
 		double dist = flatDist(centre, c.move().aimFeet());
 		float reach = (float) Math.max(6, dist + 3);
 		float s = c.size();
@@ -190,7 +192,7 @@ final class Signatures {
 		if (c.t() < 1f) {
 			BattleCameraDirector.shake(0.3f, 1.8f);
 		}
-		Vec3 centre = c.move().user().position();
+		Vec3 centre = ShownPosition.feet(c.move().user());
 		float front = quakeFront(c);
 		float reach = (float) Math.max(6, flatDist(centre, c.move().aimFeet()) + 3);
 		if (front < 0.5f || front > reach) {
@@ -407,7 +409,7 @@ final class Signatures {
 	/** Headlong Rush: the ground torn up in the user's wake as it charges, then blasted out round the target. */
 	static void headlongRush(Context c) {
 		float s = c.size();
-		Vec3 from = c.move().user().position();
+		Vec3 from = ShownPosition.feet(c.move().user());
 		Vec3 to = c.move().aimFeet();
 		BlockState state = ground(from);
 		if (phase(c).equals("wind")) {
@@ -493,7 +495,7 @@ final class Signatures {
 		Vec3 dir = flat(c.toTarget());
 		Vec3 behind = c.move().aimFeet().add(dir.scale(c.move().targetWidth() * 0.5 + 0.7)).add(0, 0.1, 0);
 		if (phase(c).equals("travel")) {
-			Vec3 from = c.move().user().position().add(0, 0.1, 0);
+			Vec3 from = ShownPosition.feet(c.move().user()).add(0, 0.1, 0);
 			float p = ease(c.k());
 			Vec3[] pts = new Vec3[10];
 			for (int i = 0; i < pts.length; i++) {
@@ -621,7 +623,7 @@ final class Signatures {
 		float s = c.size();
 		if (phase(c).equals("wind")) {
 			Entity user = c.move().user();
-			Vec3 head = user.position().add(0, user.getBbHeight() * 0.8, 0).add(flat(c.toTarget()).scale(user.getBbWidth() * 0.35));
+			Vec3 head = ShownPosition.feet(user).add(0, user.getBbHeight() * 0.8, 0).add(flat(c.toTarget()).scale(user.getBbWidth() * 0.35));
 			float r = Math.max(0.45f, user.getBbWidth() * 0.45f) * s;
 			float fade = c.fade(0.2f, 0.1f);
 			Draw.sphere(c.glow(), c.m(), head, r, c.color(), op(90 * fade), true);
@@ -791,7 +793,7 @@ final class Signatures {
 			float fade = c.fade(0.1f, 0.15f);
 			float r = user.getBbWidth() * 0.75f + 0.3f * s;
 			float h = user.getBbHeight();
-			Vec3 base = user.position();
+			Vec3 base = ShownPosition.feet(user);
 			for (int i = 0; i < 5; i++) {
 				Vec3 centre = base.add(0, h * (0.15 + 0.18 * i), 0);
 				float spin = c.t() * 1.6f + i * 1.3f;
@@ -813,7 +815,7 @@ final class Signatures {
 			Motifs.impact(c, at, hit, 1f);
 			Draw.ring(c.glow(), c.m(), at, UP, (0.4f + 1.8f * hit) * s, 0.2f * s, c.accent(), op(220 * (1 - hit)));
 		}
-		Vec3 base = user.position().add(0, 0.4, 0);
+		Vec3 base = ShownPosition.feet(user).add(0, 0.4, 0);
 		float fly = seg(c.k(), 0.05f, 0.9f);
 		for (int i = 0; i < 6; i++) {
 			Vec3 d = dirOf(Mth.TWO_PI * i / 6 + 0.5);
@@ -830,7 +832,7 @@ final class Signatures {
 		if (!phase(c).equals("hit")) {
 			Entity user = c.move().user();
 			float r = user.getBbWidth() * 0.75f + 0.5f * s;
-			Vec3 centre = user.position().add(0, user.getBbHeight() * 0.45, 0);
+			Vec3 centre = ShownPosition.feet(user).add(0, user.getBbHeight() * 0.45, 0);
 			float fade = c.fade(0.1f, 0.1f);
 			for (int i = 0; i < 8; i++) {
 				double angle = Mth.TWO_PI * i / 8 + c.t() * 0.9;
@@ -1517,11 +1519,11 @@ final class Signatures {
 			float fade = c.fade(0.15f, 0.1f);
 			for (int i = 0; i < 7; i++) {
 				double angle = Mth.TWO_PI * i / 7 + c.t() * 0.12;
-				Vec3 at = user.position().add(Math.cos(angle) * r, user.getBbHeight() * (0.3 + 0.7 * c.k()) + 0.2 * Math.sin(c.t() * 0.2 + i), Math.sin(angle) * r);
+				Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * r, user.getBbHeight() * (0.3 + 0.7 * c.k()) + 0.2 * Math.sin(c.t() * 0.2 + i), Math.sin(angle) * r);
 				crystal(c, PRISMS[i], at, 0.35f * s * fade, 0.8f * s * fade, c.t() * 5 + i * 50, 0);
 				Draw.halo(c.glow(), c.m(), at, c.camera(), 0, 0.5f * s, RAINBOW[i], op(150 * fade));
 			}
-			twinkle(c, user.position().add(0, user.getBbHeight() + 0.6 * s, 0), 0.9f * s, 0xFFFFFF, op(230 * bell(c.k())));
+			twinkle(c, ShownPosition.feet(user).add(0, user.getBbHeight() + 0.6 * s, 0), 0.9f * s, 0xFFFFFF, op(230 * bell(c.k())));
 			return;
 		}
 		Vec3 at = c.aim();
@@ -1747,7 +1749,7 @@ final class Signatures {
 		float s = c.size();
 		double dist = flatDist(from, to);
 		float fade = 1 - seg(c.k(), 0.8f, 1f);
-		Vec3 feet = c.move().user().position();
+		Vec3 feet = ShownPosition.feet(c.move().user());
 		for (int i = 0; i < 14; i++) {
 			float q = seg(c.k(), i * 0.025f, i * 0.025f + 0.6f);
 			if (q <= 0 || q >= 1) {
@@ -1784,7 +1786,7 @@ final class Signatures {
 	}
 
 	static void defogTick(Context c, ClientLevel level) {
-		Vec3 from = c.move().user().position();
+		Vec3 from = ShownPosition.feet(c.move().user());
 		Vec3 dir = flat(c.aim().subtract(from));
 		Vec3 sd = side(dir);
 		double dist = flatDist(from, c.aim());
@@ -1820,7 +1822,7 @@ final class Signatures {
 		float r = user.getBbWidth() * 0.8f + 0.7f * s;
 		float gather = ease(seg(c.k(), 0.55f, 0.8f));
 		float h = user.getBbHeight();
-		Vec3 base = user.position();
+		Vec3 base = ShownPosition.feet(user);
 		Vec3 top = base.add(0, h + 1.0 * s, 0);
 		ItemStack sword = Motifs.stack(c, Items.IRON_SWORD);
 		float scale = 1.3f * s;
@@ -1863,7 +1865,7 @@ final class Signatures {
 		float s = c.size();
 		float h = user.getBbHeight();
 		float r = user.getBbWidth() * 0.7f + 0.5f * s;
-		Vec3 base = user.position();
+		Vec3 base = ShownPosition.feet(user);
 		Vec3 centre = c.userCentre();
 		float fade = c.fade(0.08f, 0.2f);
 		Vec3 toCamera = flat(c.camera().subtract(centre));
@@ -1901,7 +1903,7 @@ final class Signatures {
 		float s = c.size();
 		float h = user.getBbHeight();
 		float r = user.getBbWidth() * 0.75f + 0.5f * s;
-		Vec3 base = user.position();
+		Vec3 base = ShownPosition.feet(user);
 		Vec3 centre = c.userCentre();
 		float fade = c.fade(0.08f, 0.2f);
 		for (int i = 0; i < 3; i++) {
@@ -1937,7 +1939,7 @@ final class Signatures {
 		Entity user = c.move().user();
 		float s = c.size();
 		float k = c.k();
-		Vec3 head = user.position().add(0, user.getBbHeight() + 0.3, 0);
+		Vec3 head = ShownPosition.feet(user).add(0, user.getBbHeight() + 0.3, 0);
 		float rise = ease(seg(k, 0, 0.35f));
 		Vec3 star = head.add(0, rise * 5 * s, 0);
 		float flare = seg(k, 0.35f, 0.5f);
@@ -1964,7 +1966,7 @@ final class Signatures {
 			if (p <= 0 || p >= 1) {
 				continue;
 			}
-			Vec3 at = user.position().add(Math.cos(angle) * dist + Math.sin(c.t() * 0.2 + i) * 0.15, (user.getBbHeight() + 3.5 * s) * (1 - p), Math.sin(angle) * dist);
+			Vec3 at = ShownPosition.feet(user).add(Math.cos(angle) * dist + Math.sin(c.t() * 0.2 + i) * 0.15, (user.getBbHeight() + 3.5 * s) * (1 - p), Math.sin(angle) * dist);
 			twinkle(c, at, 0.28f * s, i % 2 == 0 ? 0xFFFFFF : c.color(), op(240 * bell(p)));
 		}
 		float glow = seg(k, 0.7f, 0.85f) * (1 - seg(k, 0.88f, 1f));
@@ -1997,7 +1999,7 @@ final class Signatures {
 		float size = 0.95f * s * bounce * (1 - gone);
 		Vec3 dir = flat(c.toTarget());
 		Vec3 sd = side(dir);
-		Vec3 front = user.position().add(dir.scale(user.getBbWidth() * 0.6 + 0.9 * s));
+		Vec3 front = ShownPosition.feet(user).add(dir.scale(user.getBbWidth() * 0.6 + 0.9 * s));
 		// Half turned to the camera, so its face reads.
 		dir = dir.add(flat(c.camera().subtract(front))).normalize();
 		sd = side(dir);
@@ -2022,7 +2024,7 @@ final class Signatures {
 		float s = c.size();
 		float h = user.getBbHeight();
 		float r = user.getBbWidth() * 0.7f + 0.5f * s;
-		Vec3 base = user.position();
+		Vec3 base = ShownPosition.feet(user);
 		float fade = c.fade(0.12f, 0.2f);
 		Vec3 head = base.add(0, h * 0.85, 0);
 		for (int i = 0; i < 4; i++) {
@@ -2049,7 +2051,7 @@ final class Signatures {
 		float s = c.size();
 		float h = user.getBbHeight();
 		float r = user.getBbWidth() * 0.7f + 0.5f * s;
-		Vec3 base = user.position();
+		Vec3 base = ShownPosition.feet(user);
 		float fade = c.fade(0.1f, 0.2f);
 		float climb = Math.min(1, c.k() * 2.5f);
 		for (int j = 0; j < 4; j++) {
@@ -2383,7 +2385,7 @@ final class Signatures {
 	/** In front of the user's mouth, towards the target. */
 	private static Vec3 shadowStart(Context c, float radius) {
 		Entity user = c.move().user();
-		return user.position().add(0, user.getBbHeight() * 0.65, 0).add(flat(c.toTarget()).scale(user.getBbWidth() * 0.6 + radius * 1.2));
+		return ShownPosition.feet(user).add(0, user.getBbHeight() * 0.65, 0).add(flat(c.toTarget()).scale(user.getBbWidth() * 0.6 + radius * 1.2));
 	}
 
 	/** The orb in flight, {@code fly} from 0 (at the user) to 1 (at the target), wobbling across its path. */

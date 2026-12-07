@@ -34,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
 import com.mystaria.showtime.api.ShowtimeHooks;
 import com.mystaria.showtime.api.Transformation;
 
+import com.mystaria.showtime.move.anime.ShownPosition;
+
 /**
  * The battle gimmicks as set pieces (2026-10-06; staged in the world since 2026-11-25), on both clients' scene. While
  * one plays, the camera is taken ({@code CameraMixin}, {@code GameRendererShowtimeMixin}), Cobblemon's battle screen and
@@ -330,11 +332,11 @@ public final class BattleShowtime {
 	}
 
 	static Vec3 center(float pt) {
-		return entity.getPosition(pt).add(0, entity.getBbHeight() / 2.0, 0);
+		return ShownPosition.centre(entity, pt);
 	}
 
 	static Vec3 feet(float pt) {
-		return entity.getPosition(pt);
+		return ShownPosition.feet(entity, pt);
 	}
 
 	static Vec3 trainerFeet() {
@@ -366,7 +368,7 @@ public final class BattleShowtime {
 	/** The Tera Orb at {@code t}: held up above the trainer's head, thrown in an arc, hanging over the Pokémon. */
 	static Vec3 orb(float t) {
 		Vec3 held = trainerFeet().add(0, trainerTall + 0.55 + 0.05 * Math.sin(t * 4), 0).add(forward.scale(0.15));
-		Vec3 over = entity.position().add(0, Math.max(1.0, radius()) * 2 + 1.0, 0);
+		Vec3 over = ShownPosition.feet(entity).add(0, Math.max(1.0, radius()) * 2 + 1.0, 0);
 		if (t < 1.7f) {
 			return held;
 		}
@@ -438,22 +440,23 @@ public final class BattleShowtime {
 			int rgb = teraColor(entry.getValue());
 			double radius = Math.max(0.5, glowingEntity.getBbWidth() * 0.7);
 			double height = glowingEntity.getBbHeight();
+			Vec3 feet = ShownPosition.feet(glowingEntity);
 			// Motes drifting up round the Pokémon, now and then a sparkle or a crystal chip.
 			for (int i = 0; i < 2; i++) {
 				double angle = RANDOM.nextDouble() * Math.PI * 2;
 				double r = radius * (0.6 + 0.6 * RANDOM.nextDouble());
 				level.addParticle(dust(rgb, 0.7f + RANDOM.nextFloat() * 0.6f),
-						glowingEntity.getX() + Math.cos(angle) * r, glowingEntity.getY() + RANDOM.nextDouble() * height,
-						glowingEntity.getZ() + Math.sin(angle) * r, 0, 0.03, 0);
+						feet.x + Math.cos(angle) * r, feet.y + RANDOM.nextDouble() * height,
+						feet.z + Math.sin(angle) * r, 0, 0.03, 0);
 			}
 			if (RANDOM.nextInt(5) == 0) {
 				double angle = RANDOM.nextDouble() * Math.PI * 2;
-				level.addParticle(ParticleTypes.END_ROD, glowingEntity.getX() + Math.cos(angle) * radius,
-						glowingEntity.getY() + height * (0.3 + 0.7 * RANDOM.nextDouble()), glowingEntity.getZ() + Math.sin(angle) * radius,
+				level.addParticle(ParticleTypes.END_ROD, feet.x + Math.cos(angle) * radius,
+						feet.y + height * (0.3 + 0.7 * RANDOM.nextDouble()), feet.z + Math.sin(angle) * radius,
 						0, 0.015, 0);
 			}
 			if (RANDOM.nextInt(8) == 0) {
-				level.addParticle(shard(entry.getValue()), glowingEntity.getX(), glowingEntity.getY() + height * 0.8, glowingEntity.getZ(),
+				level.addParticle(shard(entry.getValue()), feet.x, feet.y + height * 0.8, feet.z,
 						0, 0.1, 0);
 			}
 		}
@@ -493,7 +496,7 @@ public final class BattleShowtime {
 	}
 
 	private static void tickZMove(ClientLevel level, float t) {
-		Vec3 feet = entity.position();
+		Vec3 feet = ShownPosition.feet(entity);
 		double r = radius();
 		cue("start", t >= 0f, SoundEvents.BEACON_POWER_SELECT, 1.5f, 1f);
 		cue("charge1", t >= 0.3f, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.8f, 1f);
@@ -565,7 +568,7 @@ public final class BattleShowtime {
 			return;
 		}
 		Kind which = kindOf(visual.aspect());
-		Vec3 at = target.position();
+		Vec3 at = ShownPosition.feet(target);
 		climax(level, which, target, visual, which == Kind.TERA ? visual.teraType() : null, "kyogre".equals(visual.species()),
 				(sound, pitch, volume) -> level.playLocalSound(at.x, at.y, at.z, sound, net.minecraft.sounds.SoundSource.NEUTRAL,
 						volume, pitch, false));
@@ -584,7 +587,7 @@ public final class BattleShowtime {
 
 	private static void climax(ClientLevel level, Kind which, PokemonEntity target, Transformation visual, String type,
 			boolean kyogre, Sound sound) {
-		Vec3 c = target.position().add(0, target.getBbHeight() / 2.0, 0);
+		Vec3 c = ShownPosition.centre(target);
 		double r = Math.max(0.5, Math.max(target.getBbHeight(), target.getBbWidth()) / 2.0);
 		level.addParticle(ParticleTypes.FLASH, c.x, c.y, c.z, 0, 0, 0);
 		switch (which) {
@@ -612,7 +615,7 @@ public final class BattleShowtime {
 					Vec3 v = randomUnit().scale(0.6);
 					level.addParticle(dust(i % 2 == 0 ? 0xFFC020 : 0xFFFFFF, 2.0f), c.x, c.y, c.z, v.x, v.y, v.z);
 				}
-				Vec3 feet = target.position();
+				Vec3 feet = ShownPosition.feet(target);
 				for (int i = 0; i < 48; i++) {
 					double angle = i * Math.PI * 2 / 48;
 					double vx = Math.cos(angle) * 0.6;
@@ -819,7 +822,7 @@ public final class BattleShowtime {
 	 * {@code near} scale the distance as {@code k} goes to 1.
 	 */
 	private static BattleCinematic.CameraPose sideShot(float k, double far, double near, float t, float shake) {
-		Vec3 feet = entity.position();
+		Vec3 feet = ShownPosition.feet(entity);
 		Vec3 trainerFeet = trainerFeet();
 		Vec3 mid = trainerFeet.lerp(feet, 0.5).add(0, Math.max(trainerTall * 0.6, radius()), 0);
 		double half = trainerFeet.distanceTo(feet) * 0.5 + radius() + 0.6;
@@ -843,7 +846,7 @@ public final class BattleShowtime {
 	 * framing distance away, {@code height} above its centre, looking at its centre raised by {@code lookUp}.
 	 */
 	private static BattleCinematic.CameraPose orbit(float pt, float angle, double distance, double height, double lookUp, float shake, float t) {
-		Vec3 c = entity.getPosition(pt).add(0, entity.getBbHeight() / 2.0, 0);
+		Vec3 c = ShownPosition.centre(entity, pt);
 		Vec3 forward = Vec3.directionFromRotation(0, entity.getYRot() + angle);
 		double frame = Mth.clamp(radius() * 2.6 + 1.6, 2.6, 14.0) * distance;
 		Vec3 position = c.add(forward.scale(frame)).add(0, height, 0);
@@ -867,7 +870,7 @@ public final class BattleShowtime {
 	// =====================================================================
 
 	private static Vec3 center() {
-		return entity.position().add(0, entity.getBbHeight() / 2.0, 0);
+		return ShownPosition.centre(entity);
 	}
 
 	/** Half the Pokémon's larger dimension, at least half a block. */
