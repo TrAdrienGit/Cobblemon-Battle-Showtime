@@ -41,7 +41,8 @@ public final class ActorMotion {
 	private Vec3 goal;
 	private int idle;
 	private java.util.List<Vec3> zones = java.util.List.of();
-	private double zoneRadius;
+	/** Each zone's radius, the Pokémon's own included. */
+	private double[] zoneRadii = new double[0];
 	private double lastStep;
 	private Vec3 lastMove = Vec3.ZERO;
 	private Vec3 velocity = Vec3.ZERO;
@@ -146,8 +147,22 @@ public final class ActorMotion {
 	 * {@code radius} is the zone's, the Pokémon's own included.
 	 */
 	public void avoid(java.util.List<Vec3> centres, double radius) {
+		double[] radii = new double[centres.size()];
+		java.util.Arrays.fill(radii, radius);
 		zones = centres;
-		zoneRadius = radius;
+		zoneRadii = radii;
+	}
+
+	/**
+	 * Zones of different sizes, given every tick: the trainers' safe zones and, in doubles, the other Pokémon's bodies
+	 * (plan §10, step 7: four Pokémon go round each other). {@code radii} pairs with {@code centres}.
+	 */
+	public void avoid(java.util.List<Vec3> centres, double[] radii) {
+		if (radii.length != centres.size()) {
+			throw new IllegalArgumentException("one radius per zone");
+		}
+		zones = centres;
+		zoneRadii = radii;
 	}
 
 	/** The way the model went during the last tick. */
@@ -219,7 +234,10 @@ public final class ActorMotion {
 		}
 		Vec3 first = null;
 		double firstT = Double.MAX_VALUE;
-		for (Vec3 c : zones) {
+		double firstRadius = 0;
+		for (int i = 0; i < zones.size(); i++) {
+			Vec3 c = zones.get(i);
+			double zoneRadius = zoneRadii[i];
 			// A goal in the zone is the home's problem, not the path's. A model inside a zone (a big Pokémon sent out near
 			// its trainer) heading away from its centre goes straight: along a line leaving the centre it only gets
 			// farther, never deeper.
@@ -233,6 +251,7 @@ public final class ActorMotion {
 			if (px * px + pz * pz < zoneRadius * zoneRadius && t < firstT) {
 				first = c;
 				firstT = t;
+				firstRadius = zoneRadius;
 			}
 		}
 		if (first == null) {
@@ -245,7 +264,7 @@ public final class ActorMotion {
 		double side = (first.x - from.x) * nx + (first.z - from.z) * nz;
 		double sx = side > 0 ? -nx : nx;
 		double sz = side > 0 ? -nz : nz;
-		double r = zoneRadius + DETOUR_MARGIN;
+		double r = firstRadius + DETOUR_MARGIN;
 		double y = from.y + (to.y - from.y) * firstT;
 		double ox = from.x - first.x;
 		double oz = from.z - first.z;

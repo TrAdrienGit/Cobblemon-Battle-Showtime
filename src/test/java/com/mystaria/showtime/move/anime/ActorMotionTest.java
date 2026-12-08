@@ -144,6 +144,34 @@ class ActorMotionTest {
 	}
 
 	@Test
+	void inDoublesTheGlideGoesRoundAnotherPokemonByItsOwnSize() {
+		// A trainer's zone off to the side and a big Pokémon in the way: the model keeps out of the body, whose zone is
+		// bigger than the trainer's.
+		ActorMotion motion = new ActorMotion(HOME);
+		Vec3 trainer = new Vec3(4, 64, 9);
+		Vec3 body = new Vec3(4, 64, 0.1);
+		double bodyZone = 3.2;
+		motion.avoid(java.util.List.of(trainer, body), new double[] {2.5, bodyZone});
+		motion.moveHome(new Vec3(8, 64, 0));
+		double closest = Double.MAX_VALUE;
+		for (int i = 0; i < 200 && !motion.shown().equals(motion.goal()); i++) {
+			motion.tick();
+			closest = Math.min(closest, Math.hypot(motion.shown().x - body.x, motion.shown().z - body.z));
+		}
+		assertEquals(new Vec3(8, 64, 0), motion.shown());
+		// The glide's inertia cuts the corner a little round a big zone: never by more than a fifth of a block, and well
+		// clear of the trainer-sized zone (2.5) it would have used before.
+		assertTrue(closest >= bodyZone - 0.2, "came within " + closest);
+	}
+
+	@Test
+	void eachZoneNeedsItsRadius() {
+		ActorMotion motion = new ActorMotion(HOME);
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+				() -> motion.avoid(java.util.List.of(new Vec3(1, 64, 0)), new double[0]));
+	}
+
+	@Test
 	void aClearWayIsStraight() {
 		ActorMotion motion = new ActorMotion(HOME);
 		motion.avoid(java.util.List.of(new Vec3(2, 64, 6)), 2.5);

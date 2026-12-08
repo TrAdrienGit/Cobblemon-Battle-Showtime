@@ -15,7 +15,7 @@ remove it from roadmap.md.
 ## Camera (`battle/BattleCameraDirector`, `battle/BattleCameraV2`, `battle/BattleCinematic`)
 
 - **Third camera (v3, "anime", default since 2026-12-07, `BattleCameraV3`)**: the Pokémon move about the field
-  (`move.anime`, singles; in progress, see anime-movement-plan.md). Each Pokémon has a home spot on a surveyed field
+  (`move.anime`, singles and doubles; see anime-movement-plan.md). Each Pokémon has a home spot on a surveyed field
   (the flat ground between the arena's walls, under no low ceiling, sized from the trainers and the Pokémon); a
   physical move dashes it into close quarters, where fighters stay until a move at range, a fall or a calm spell makes
   them back off; hits knock the target back (it holds still, then drags itself back), a missed move is dodged, Roar and
@@ -29,6 +29,10 @@ remove it from roadmap.md.
   the viewer's own camera is Animation; a missed move is not dodged there (no battle messages reach the viewer). A
   spectator gets choosing shots from the side of the field (a high grandstand view facing mid-field, or a lateral
   dolly), the action shots staying Animation's. Validated in game 2026-12-08 (step 6).
+  Doubles (step 7, validated 2026-12-08): a move aims at the target its battle message names (the nearest foe in a
+  battle seen from afar); a move on every foe plays in place; a move on the ally turns its user to it (an attack on it
+  is a step toward it and back); every Pokémon goes back to its own place after each move, and paths go round the other
+  Pokémon's bodies. Bigger battles keep still Pokémon.
 - **Second camera (v2, default from 2026-11-09 to 2026-12-07, `BattleCameraV2`)**, after Pokémon Battle Revolution: low shots at the
   Pokémon's height, each drifting slowly, joined by clean cuts. A move is a three-quarter shot behind the attacker,
   then a cut onto the target when the hit lands (Cobblemon's impact cue, or 1.6 s), held while it reacts. Shots are

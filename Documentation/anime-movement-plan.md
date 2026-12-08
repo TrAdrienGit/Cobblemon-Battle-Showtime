@@ -26,7 +26,11 @@ after a hit, a dodge on a miss and the drop-and-run return from a leap; checked 
 `ShowtimeHooks.stageDistantBattle` (Phantasmon declares each of its field scenes), under the viewer's own camera choice;
 a spectator (`BattleCameraDirector.setSpectating`, set for classic battles from Cobblemon and by Phantasmon) gets
 choosing shots from the side of the field (`grandstand`, `lateralDolly`), the action shots staying Animation's. Checked in
-game the same day.
+game the same day. **Step 7 done (2026-12-08)**: doubles. A move aims at the
+target its battle message names (the nearest foe in a battle seen from afar, which has no messages); a move on every
+foe (no target named) plays in place; a move on the ally turns its user to it, an attack on it is a step toward it and
+back, never close quarters; every Pokémon goes back to its own place after each move; paths go round the other
+Pokémon's bodies (`ActorMotion.avoid` with one radius per zone). Checked in game the same day.
 Step 3: every row of §8 is played from the move's
 category and its tags in `choreography.json` (`MovePlan`): a physical move from afar or a status move on the opponent
 steps forward (1.5 blocks, keeping 4 from it); a special move plants; a move on itself hops in place; Protect and
@@ -74,7 +78,7 @@ no range, no collision that changes anything.
 |---|---|
 | Where a Pokémon rests | **Where the fight left it** (2026-12-07): in contact after a physical move, at a launch distance after backing off. Its home spot is where it starts and where faults send it. **Home spot**: where it was sent out (usually in front of its trainer), recorded at the send-out, corrected by Showtime only when it is unusable (too close to or too far from its opponent, in the other half, in a block). See §5. |
 | Pace | **Fast, anime-like**: dashes, leaps, quick recoils, timed on the move's cues (start, travel, impact). The server doesn't wait for Showtime, so every movement fits in the time the move already has. |
-| First version | **Singles only.** Doubles keep today's behaviour until a later step. |
+| First version | **Singles only.** Doubles keep today's behaviour until a later step (step 7, 2026-12-08: a move on every foe plays in place, a move on the ally turns its user to it, every Pokémon goes back to its own place after each move, the nearest foe in a battle seen from afar). |
 | How players get it | **A new battle camera, V3 ("anime")**, the **default** from its release (it becomes "latest"): every player who never picked a camera gets it, movement included. Movement exists only with V3; V1 and V2 stay as they are and can still be chosen. |
 | Phantasmon's battles | They get the movement too when V3 plays (decided 2026-12-07, an exception to the rule that a Showtime change leaves them identical). Whatever Phantasmon draws at a Pokémon's position must then read the shown position from Showtime's API: a Phantasmon change, made after Showtime's and announced first. |
 | A Pokémon pushed during the battle (another mod) | Its home spot stays where it was sent out: the model is drawn there whatever its real position. |
