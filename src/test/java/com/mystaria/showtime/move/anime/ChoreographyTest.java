@@ -295,4 +295,13 @@ class ChoreographyTest {
 		assertEquals(spot, motion.shown());
 		assertEquals(spot, motion.rest());
 	}
+
+	@Test
+	void aMissedMoveIsDodgedAtOnceUnlessADashIsStillOnItsWay() {
+		// "Missed" comes as the hit would land: a ranged move's target jumps aside at once.
+		assertEquals(0, Choreographer.dodgeWait(false, 10));
+		// A dash already in contact: at once too; one 6 blocks off: when it arrives.
+		assertEquals(0, Choreographer.dodgeWait(true, 1.2));
+		assertEquals(Math.round(4.5 / ActorMotion.SPEED_MAX), Choreographer.dodgeWait(true, 6));
+	}
 }

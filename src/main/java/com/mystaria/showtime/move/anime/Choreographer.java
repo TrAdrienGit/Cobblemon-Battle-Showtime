@@ -1100,17 +1100,21 @@ public final class Choreographer {
 		play(target, new Step.Dodge(spot, dodgeWait(user, at)));
 	}
 
-	/** Ticks until the attack would land: a dash's way at its speed, else about the time a ranged move takes. */
-	private static int dodgeWait(Actor user, Vec3 target) {
-		if (user.step instanceof Step.Dash) {
-			double way = Math.max(0, user.motion.shown().distanceTo(target) - 1.5);
-			return (int) Math.round(way / ActorMotion.SPEED_MAX) + 2;
+	/**
+	 * Ticks before the dodge: at once, but for a dash still on its way, which it waits for. Cobblemon sends "missed" only
+	 * once the move's effects are over, right when the hit would have landed (measured 2026-12-08: 1.3 s after a generic
+	 * move's animation, its impact at 1.2 s): any wait on top made the dodge come after the attack.
+	 */
+	static int dodgeWait(boolean dashing, double distance) {
+		if (!dashing) {
+			return 0;
 		}
-		return DODGE_RANGED_WAIT;
+		return (int) Math.round(Math.max(0, distance - 1.5) / ActorMotion.SPEED_MAX);
 	}
 
-	/** A ranged move's impact comes about a second after its animation starts: the dodge comes a little before. */
-	static final int DODGE_RANGED_WAIT = 12;
+	private static int dodgeWait(Actor user, Vec3 target) {
+		return dodgeWait(user.step instanceof Step.Dash, user.motion.shown().distanceTo(target));
+	}
 
 	/**
 	 * A battle message naming a move ({@code target}: the Pokémon it names as the target, null when none): the timings of

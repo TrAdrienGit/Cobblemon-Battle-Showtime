@@ -18,7 +18,7 @@ remove it from roadmap.md.
   (`move.anime`, singles and doubles; see anime-movement-plan.md). Each Pokémon has a home spot on a surveyed field
   (the flat ground between the arena's walls, under no low ceiling, sized from the trainers and the Pokémon); a
   physical move dashes it into close quarters, where fighters stay until a move at range, a fall or a calm spell makes
-  them back off; hits knock the target back (it holds still, then drags itself back), a missed move is dodged, Roar and
+  them back off; hits knock the target back (it holds still, then drags itself back), a missed move is dodged (as soon as Cobblemon says it missed, which is when the hit would land), Roar and
   Dragon Tail blow it to its trainer, U-turn heads home, two-turn moves charge first. Flyers (read from
   `air_species.json`) come out of their ball at their height and hover there; ground and air meet by leaps (back by a
   leap or by a drop and a run along the ground) and dives;
