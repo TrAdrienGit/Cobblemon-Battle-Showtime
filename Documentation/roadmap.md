@@ -23,7 +23,6 @@ features.md.
 - **More intros**, each after another game's style (favourites and "only play my favourites" already exist).
 - **Capture effects** for wild battles, as an option, if wild battles ever get staged (they are left alone on
   purpose today: they are frequent and short).
-- **Spectator camera**: cinematic shots for a player watching a classic battle (planned in step 6 of the anime-style movement).
 - **Configurable keybind actions** in battle (toggle camera, next track) without the mouse.
 
 ## Ideas to evaluate

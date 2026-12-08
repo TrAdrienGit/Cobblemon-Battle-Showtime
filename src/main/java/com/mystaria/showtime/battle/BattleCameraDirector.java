@@ -92,6 +92,7 @@ public final class BattleCameraDirector {
 		wasHidden = hidden();
 		battleKind = kind;
 		openingPending = true;
+		spectating = false;
 		if (stage != battleStage) {
 			com.mystaria.showtime.move.anime.ShownPosition.end(stage);
 		}
@@ -102,6 +103,21 @@ public final class BattleCameraDirector {
 		previous = null;
 		holdUntil = 0;
 		BattleCameraV2.reset();
+	}
+
+	private static boolean spectating;
+
+	/**
+	 * The player watches this battle without fighting in it (2026-12-08): under the Animation camera, the shots while
+	 * players choose film the field from its side, as the public sees it, rather than from the first trainer's side.
+	 * Call it after {@link #start}, which sets it back to false.
+	 */
+	public static void setSpectating(boolean watching) {
+		spectating = watching;
+	}
+
+	public static boolean spectating() {
+		return spectating;
 	}
 
 	/** The newest battle camera: raise it with each new version (its class beside {@link BattleCameraV2}). */

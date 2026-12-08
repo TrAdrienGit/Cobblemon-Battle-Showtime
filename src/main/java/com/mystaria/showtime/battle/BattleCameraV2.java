@@ -332,6 +332,14 @@ final class BattleCameraV2 {
 		} while (kind == lastChoosing);
 		lastChoosing = kind;
 		int s = RANDOM.nextBoolean() ? 1 : -1;
+		if (BattleCameraDirector.spectating() && BattleCameraV3.active()) {
+			// A spectator is the public: the field seen from its side, neither trainer's side favoured.
+			List<Supplier<Shot>> stand = kind % 2 == 0
+					? List.of(() -> lateralDolly(s), () -> lateralDolly(-s))
+					: List.of(() -> grandstand(s), () -> grandstand(-s));
+			switchTo(pick(stand), CHOOSING_MIN + RANDOM.nextFloat() * (CHOOSING_MAX - CHOOSING_MIN), now);
+			return;
+		}
 		List<Supplier<Shot>> options = switch (kind) {
 			case 0 -> List.of(() -> lateralDolly(s), () -> lateralDolly(-s));
 			case 1 -> {
@@ -386,6 +394,15 @@ final class BattleCameraV2 {
 
 	private static Shot portraitOf(boolean localSide, int sideSign) {
 		return (f, t) -> portrait(() -> localSide ? f.localMon() : f.opponentMon(), sideSign, 1.0).frame(f, t);
+	}
+
+	/** From the stands: wide, higher, square to the middle of the field, slowly pushing in (a spectator's view). */
+	private static Shot grandstand(int sideSign) {
+		return (f, t) -> {
+			double distance = (5.5 + f.gap() * 0.85) * (1.0 - Math.min(0.15, t * 0.02));
+			Vec3 eye = f.center().add(f.side().scale(sideSign * distance)).add(0, 3.0 + f.gap() * 0.14, 0);
+			return new Frame(eye, f.center().add(0, 0.6, 0), subjects(f));
+		};
 	}
 
 	/** Wide, a little higher, from a corner: the whole field, slowly pushing in. */

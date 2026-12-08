@@ -25,6 +25,10 @@ remove it from roadmap.md.
   Roost, Smack Down, Gravity and Magnet Rise change layers; Fly, Dig and Phantom Force leave sight between their turns.
   Every glide speeds up and brakes. Its shots film a move from the side of the line between the two Pokémon, follow
   them as they move and keep the eye out of their bodies. Validated in game 2026-12-07 (steps 0 to 5).
+  Battles seen from afar (declared by another mod through `ShowtimeHooks.stageDistantBattle`) move the same way when
+  the viewer's own camera is Animation; a missed move is not dodged there (no battle messages reach the viewer). A
+  spectator gets choosing shots from the side of the field (a high grandstand view facing mid-field, or a lateral
+  dolly), the action shots staying Animation's. Validated in game 2026-12-08 (step 6).
 - **Second camera (v2, default from 2026-11-09 to 2026-12-07, `BattleCameraV2`)**, after Pokémon Battle Revolution: low shots at the
   Pokémon's height, each drifting slowly, joined by clean cuts. A move is a three-quarter shot behind the attacker,
   then a cut onto the target when the hit lands (Cobblemon's impact cue, or 1.6 s), held while it reacts. Shots are

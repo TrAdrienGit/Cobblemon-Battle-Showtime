@@ -395,4 +395,19 @@ public final class ShowtimeHooks {
 	public static net.minecraft.world.phys.Vec3 shownPosition(net.minecraft.world.entity.Entity entity, float partialTick) {
 		return com.mystaria.showtime.move.anime.ShownPosition.feet(entity, partialTick);
 	}
+
+	/**
+	 * A battle seen from afar (one this player neither fights nor watches) starts being staged (2026-12-08): its Pokémon
+	 * move about their field as in the player's own battles, when the player's camera has the movement (Animation).
+	 * Its packets must still reach Cobblemon's handlers, flagged as foreign, as they already do for its moves. Call
+	 * {@link #endDistantBattle} when it ends or is no longer seen; the same stage again does nothing. Client thread.
+	 */
+	public static void stageDistantBattle(BattleStage stage) {
+		com.mystaria.showtime.move.anime.ShownPosition.begin(stage);
+	}
+
+	/** A battle seen from afar is no longer staged: its Pokémon are shown where they really are again. */
+	public static void endDistantBattle(BattleStage stage) {
+		com.mystaria.showtime.move.anime.ShownPosition.end(stage);
+	}
 }

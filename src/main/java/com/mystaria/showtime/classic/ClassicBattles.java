@@ -87,6 +87,7 @@ public final class ClassicBattles {
 			BattleCameraDirector.start(stage, kind);
 			BattleMusic.setKind(kind);
 			ClientBattle battle = CobblemonClient.INSTANCE.getBattle();
+			BattleCameraDirector.setSpectating(battle != null && battle.getSpectating());
 			String chosen = BattleCinematic.pickIntroName();
 			if (pvp && chosen != null && ShowtimeConfig.battle(kind).intro && LeagueWayCompat.showtimeIntro()
 					&& battle != null && !battle.getSpectating()

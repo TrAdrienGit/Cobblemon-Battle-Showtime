@@ -22,7 +22,11 @@ them (2026-12-07): the camera's anchors follow where the Pokémon are shown and 
 filmed from the side of the line between user and target and its hit from the same side, and the eye backs out of any
 Pokémon's body. A second in-game check (2026-12-07) brought the flyers table (`air_species.json`: on a server the
 client has no behaviour data, so every Pokémon walked), flyers coming out of their ball in the air, a slower recovery
-after a hit, a dodge on a miss and the drop-and-run return from a leap; checked in game the same day. Next: step 6.
+after a hit, a dodge on a miss and the drop-and-run return from a leap; checked in game the same day. **Step 6 done (2026-12-08)**: a battle seen from afar is staged through
+`ShowtimeHooks.stageDistantBattle` (Phantasmon declares each of its field scenes), under the viewer's own camera choice;
+a spectator (`BattleCameraDirector.setSpectating`, set for classic battles from Cobblemon and by Phantasmon) gets
+choosing shots from the side of the field (`grandstand`, `lateralDolly`), the action shots staying Animation's. Checked in
+game the same day.
 Step 3: every row of §8 is played from the move's
 category and its tags in `choreography.json` (`MovePlan`): a physical move from afar or a status move on the opponent
 steps forward (1.5 blocks, keeping 4 from it); a special move plants; a move on itself hops in place; Protect and

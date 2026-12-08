@@ -86,11 +86,17 @@ A set piece request: `pnx`, Pokémon `uuid`, `species`, `aspect`. Aspects: `Z_PO
    mods' intros included; `introNames()` and `introDisplayName(name)` list and name them.
 2. Camera: `BattleCameraDirector.start(stage)` (or with a `ShowtimeConfig.Kind`), then feed it:
    `onChoosing()`, `onAction(users, targets)` with pnx lists, `onFocus(pnx)`, `onKnockOut(entity)`, `onThrow(entity)`.
+   (2026-12-08) `setSpectating(true)` right after `start` when the local player watches without fighting: under the
+   Animation camera the choosing shots then film the field from its side, as the public sees it.
 3. Send-outs: `BattleCinematic.beginSendOuts(localSpot, opponentSpot)` or `skipSendOuts()`.
 4. Set pieces: `BattleShowtime.play(transformation)`; `playing()` and `pauseSeconds(aspect)` to time your battle;
    `onSentOut(entity, uuid)` re-applies a Tera glow after a switch.
    For a battle seen from afar (no camera, overlay nor pause), `BattleShowtime.playInWorld(transformation, entity)`
    plays only the climax round the Pokémon (flash, burst, model switch, Tera glow).
+   (2026-12-08) `ShowtimeHooks.stageDistantBattle(stage)` when such a battle starts being seen, with a `BattleStage` of
+   its own (its side `p1` as "local"), and `endDistantBattle(stage)` when it ends or is no longer seen: its Pokémon then
+   move about their field as in the player's own battles, when the player's camera is Animation. Several at once are
+   fine. A miss can't be seen from afar (no battle message): the hit is shown.
 5. End: `BattleCameraDirector.stop()`, `BattleCinematic.stop()`, `BattleShowtime.clear()`.
 
 Moves, Poké Balls, field and Pokémon effects need nothing: dispatch Cobblemon's own packets locally through its
