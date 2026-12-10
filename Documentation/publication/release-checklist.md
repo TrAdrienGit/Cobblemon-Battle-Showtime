@@ -57,11 +57,44 @@ No resource pack is required (checked 2026-11-10: the code only reads its own as
 
 - Version: publish as **1.1.0** (the camera v2, the intros page and the music favourites came after 1.0.0): set
   `version=1.1.0` in `gradle.properties` and build. The GitHub release's tag must be `v` + that number: the
-  update check compares them. Publish the GitHub release once CurseForge has accepted the file, players are told at
-  once.
+  update check compares them. Order and text of the release: see « GitHub release » below.
 - Jar: `build/libs/cobblemon-battle-showtime-1.1.0.jar` (not the `-sources` jar).
 - Version name: `Cobblemon Battle Showtime 1.1.0`. Channel: Release.
 - Game version 1.21.1, loader Fabric.
+
+### GitHub release, with the CurseForge text
+
+Every release's notes end with the text to paste on CurseForge (2026-12-10), folded, in a block with a copy button:
+
+````markdown
+<details>
+<summary>CurseForge file description (copy and paste)</summary>
+
+```markdown
+**Cobblemon Battle Showtime <version>**: <one sentence on this version>.
+
+**What's new**
+- <change, as a player sees it>
+
+**Requires:** Minecraft 1.21.1, Fabric, Fabric API, Cobblemon 1.8.1+.
+
+**Optional:** Player Animation Library, Mod Menu, Iris.
+```
+
+</details>
+````
+
+The block is the whole changelog of the CurseForge file, in English, and stands on its own: what is new since the last
+version **published on CurseForge**, seen by a player, then what it requires. Nothing that only makes sense on GitHub
+(backend jar, commits, relative links), and no code block inside it.
+
+1. Create the release as a **draft** (`gh release create v<version> --draft --target <commit> --title … --notes-file …
+   <files>`): its page already holds the files and the text, but only the repository's owner sees it, and the update
+   check ignores it.
+2. MystAria uploads the file on CurseForge, picks Markdown for the changelog and pastes the block (copy button at its top
+   right).
+3. Once CurseForge has accepted the file, publish the draft: `gh release edit v<version> --draft=false --latest`.
+   Players are told of the new version from then on.
 
 ### Changelog 1.1.0
 
