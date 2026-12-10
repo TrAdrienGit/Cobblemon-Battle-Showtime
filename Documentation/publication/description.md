@@ -94,8 +94,8 @@ waits for the show: battles keep their usual pace.
 
 ## Network and privacy
 
-Showtime connects to one place only, on its own: at game launch it asks Modrinth's public API
-(`api.modrinth.com`) whether a newer version of Showtime exists. The request carries the installed version of
+Showtime connects to one place only, on its own: at game launch it asks GitHub's public API
+(`api.github.com`) whether a newer version of Showtime exists. The request carries the installed version of
 Showtime in its User-Agent and, like any connection, your IP address; it sends no username, no account data and nothing
 about your game. Turn it off in the menu (Settings → "Check for updates at launch"): then Showtime makes no
 connection at all. Everything else it does is local: it only reads what the server you joined already sends you.

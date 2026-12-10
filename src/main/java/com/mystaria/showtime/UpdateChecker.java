@@ -9,8 +9,6 @@ import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mystaria.showtime.config.ShowtimeConfig;
 
@@ -22,19 +20,18 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 
 /**
- * Tells the player when a newer version is out (2026-11-09). At launch, off the main thread, Modrinth's public API is
- * asked for the latest Fabric 1.21.1 version of the project; if it is newer than the one installed, one chat message
- * with a link to the project's page shows when the player first joins a world. Silent on any failure: no network, no
- * project yet (404), an unexpected answer. Can be switched off in the menu (settings).
+ * Tells the player when a newer version is out (2026-11-09). At launch, off the main thread, GitHub is asked for the
+ * project's latest release; if it is newer than the one installed, one chat message with a link to the CurseForge page
+ * shows when the player first joins a world. GitHub and not CurseForge (2026-12-10): CurseForge's API needs a secret key,
+ * which a public mod cannot hold. Silent on any failure: no network, an unexpected answer. Can be switched off in the
+ * menu (settings).
  */
 public final class UpdateChecker {
 
 	private static final Logger LOG = LoggerFactory.getLogger(UpdateChecker.class);
-	/** The project's slug on Modrinth; change it here if the project is published under another one. */
-	private static final String SLUG = "cobblemon-battle-showtime";
-	private static final String PAGE = "https://modrinth.com/mod/" + SLUG;
-	private static final String API = "https://api.modrinth.com/v2/project/" + SLUG
-			+ "/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D";
+	private static final String PAGE = "https://www.curseforge.com/minecraft/mc-addons/cobblemon-battle-showtime";
+	/** The latest release, drafts and pre-releases left out. */
+	private static final String API = "https://api.github.com/repos/TrAdrienGit/Cobblemon-Battle-Showtime/releases/latest";
 
 	/** The newer version found, or null. Written by the check's thread, read on the client thread. */
 	private static volatile String newer;
@@ -63,27 +60,25 @@ public final class UpdateChecker {
 		try {
 			HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 			HttpRequest request = HttpRequest.newBuilder(URI.create(API)).timeout(Duration.ofSeconds(10))
-					// Modrinth asks API users to name themselves.
+					// GitHub refuses a request without a User-Agent.
 					.header("User-Agent", "cobblemon-battle-showtime/" + installed + " (update check)").GET().build();
 			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 			if (response.statusCode() != 200) {
-				return; // 404 until the project is published
+				return;
 			}
-			JsonArray versions = JsonParser.parseString(response.body()).getAsJsonArray();
-			String latest = null;
-			for (JsonElement each : versions) {
-				String number = each.getAsJsonObject().get("version_number").getAsString();
-				if (latest == null || compare(number, latest) > 0) {
-					latest = number;
-				}
-			}
-			if (latest != null && compare(latest, installed) > 0) {
+			String latest = version(response.body());
+			if (compare(latest, installed) > 0) {
 				newer = latest;
 				LOG.info("Cobblemon Battle Showtime {} is available (installed: {})", latest, installed);
 			}
 		} catch (Exception ex) {
 			LOG.debug("Update check failed", ex);
 		}
+	}
+
+	/** The version of a GitHub release: its tag ("v1.7.95") without the "v". */
+	static String version(String release) {
+		return JsonParser.parseString(release).getAsJsonObject().get("tag_name").getAsString().replaceFirst("^v", "");
 	}
 
 	/** Compares dotted version numbers ("1.10.0" > "1.9.2"); anything after a "-" or "+" is ignored. */

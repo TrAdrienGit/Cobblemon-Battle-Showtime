@@ -29,7 +29,7 @@ Checked against Modrinth's Content Rules (version of 2026-08-13).
 
 | Rule | What it means for Showtime |
 |---|---|
-| 1.11 Data sent to a remote server must be clearly disclosed | The update check (api.modrinth.com, version + IP) is disclosed in the description's "Network and privacy" section, and can be switched off. Keep that section if the network behaviour changes. |
+| 1.11 Data sent to a remote server must be clearly disclosed | The update check (api.github.com, version + IP) is disclosed in the description's "Network and privacy" section, and can be switched off. Keep that section if the network behaviour changes. |
 | 1.3 / 1.9 / 4 Trademarks, endorsement, copyright | No game assets or music in the jar; the description ends with the "not affiliated" notice. Game names are only used to describe which game an intro is after. **The icon shows the Cobblemon logo**: either get the Cobblemon team's permission or remove the logo from the icon, or it may read as an endorsement. |
 | 2.1 / 2.2 Clear description, plain text, English | The description says what it adds, why, how to use it, its dependencies and its network use; headers only for headings. |
 | 3 Cheats | None: the camera and effects are cosmetic, give no advantage, and only show what the server already sends. |
@@ -56,8 +56,9 @@ No resource pack is required (checked 2026-11-10: the code only reads its own as
 ## The file
 
 - Version: publish as **1.1.0** (the camera v2, the intros page and the music favourites came after 1.0.0): set
-  `version=1.1.0` in `gradle.properties` and build. The Modrinth version number must be the same, the update check
-  compares them.
+  `version=1.1.0` in `gradle.properties` and build. The GitHub release's tag must be `v` + that number: the
+  update check compares them. Publish the GitHub release once CurseForge has accepted the file, players are told at
+  once.
 - Jar: `build/libs/cobblemon-battle-showtime-1.1.0.jar` (not the `-sources` jar).
 - Version name: `Cobblemon Battle Showtime 1.1.0`. Channel: Release.
 - Game version 1.21.1, loader Fabric.
@@ -189,4 +190,5 @@ Record in 1920×1080 if you can, without other mods' overlays, and with the HUD 
 - [ ] Publish a GitHub release `v1.1.0` with the jar, and the empty music pack template as a zip.
 - [ ] Modrinth: create the project, then upload the version. It is reviewed before going public, usually within a few
       days.
-- [ ] CurseForge: create the project, then upload the file. It is reviewed before going public.
+- [x] CurseForge: create the project, then upload the file. It is reviewed before going public. Published:
+      <https://www.curseforge.com/minecraft/mc-addons/cobblemon-battle-showtime>.

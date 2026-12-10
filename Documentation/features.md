@@ -302,10 +302,10 @@ remove it from roadmap.md.
 
 ## Update check (`UpdateChecker`)
 
-- At launch, off the main thread, Modrinth's public API is asked for the latest Fabric 1.21.1 version of
-  `cobblemon-battle-showtime`. A newer one gets one chat message per session, on joining a world, with a link to the
-  page. Silent without network or while the project is not published (404). Switch in the menu settings. Not tested
-  against a real release yet.
+- At launch, off the main thread, GitHub is asked for the latest release of the repository (its tag, `v1.7.95`). A newer
+  one gets one chat message per session, on joining a world, with a link to the CurseForge page. Silent without network.
+  Switch in the menu settings. Until 2026-12-10 it asked Modrinth, where the project does not exist: it never told
+  anyone, and versions up to 1.7.95 never will.
 
 ## Compatibility
 
