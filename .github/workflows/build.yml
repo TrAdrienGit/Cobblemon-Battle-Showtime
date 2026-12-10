@@ -15,6 +15,9 @@ jobs:
           # Loom needs a JDK 25 to run Gradle; the mod itself targets Java 21.
           java-version: '25'
           distribution: 'microsoft'
+      # Caches Gradle's downloads: a plugin repository that does not answer once no longer fails the build.
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v6
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
