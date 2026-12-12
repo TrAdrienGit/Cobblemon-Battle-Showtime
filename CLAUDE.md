@@ -110,7 +110,8 @@ instances' `resourcepacks/` folders.
   starts with the intro.
 - **Lobby music is not Showtime's.** Showtime alone has no lobby. A mod with one turns the `lobby` track on
   (`ShowtimeHooks.enableLobbyMusic()`); only then does its tab show in the menus. Phantasmon does, and its own
-  "Phantasmon Resource Pack" brings the tracks (`assets/phantasmon/sounds/music/lobby/`, 101 encounter themes, v1).
+  "Phantasmon Additional Resources" pack brings the tracks (`assets/phantasmon/sounds/music/lobby/`, 101 encounter
+  themes; since 2026-12-13 it also holds the new Mega models).
   Never mention the lobby in Showtime's player-facing texts.
 - **Names:** `<game>_<title>.ogg`, lower case, no "pokemon", "ost", quality tags or numbers (`oras_vs_wally.ogg`). Game
   codes and their generations are in `BattleMusic.GAMES` / `GENERATIONS`; the menu shows "ORAS · Vs Wally" and filters
