@@ -77,3 +77,9 @@ Run the lines your change touches; before a release, run all.
 11. With shaders (Iris) and without: no crash, ambiances correct.
 12. Disconnect mid-battle and join again: nothing from the old battle remains.
 13. Logs: no repeated error from Showtime during a battle.
+
+## LeagueWay battle music (2026-12-13, validated in game)
+
+- [x] With LeagueWay loaded, a plain Cobblemon battle (PvP or NPC) and a Phantasmon Ghost battle: only Showtime's music plays.
+- [ ] In a LeagueWay arena battle: only LeagueWay's music plays.
+- [ ] The log has no "could not be found" warning from `LeagueWayCompat`.

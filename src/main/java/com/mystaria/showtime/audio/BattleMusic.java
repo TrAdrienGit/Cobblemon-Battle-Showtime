@@ -320,6 +320,14 @@ public final class BattleMusic {
 		if (track == null || playing == null) {
 			return;
 		}
+		if (com.mystaria.showtime.classic.LeagueWayCompat.loaded()) {
+			// One battle music at a time with LeagueWay (2026-12-13): in its arenas its own plays, elsewhere ours.
+			if (com.mystaria.showtime.classic.LeagueWayCompat.arenaMusic()) {
+				stop();
+				return;
+			}
+			com.mystaria.showtime.classic.LeagueWayCompat.silenceBattleMusic();
+		}
 		SoundManager sounds = Minecraft.getInstance().getSoundManager();
 		if (playing.isStopped() || !sounds.isActive(playing)) {
 			if (playing.startedAt > 0 && System.currentTimeMillis() - playing.startedAt < 1000) {

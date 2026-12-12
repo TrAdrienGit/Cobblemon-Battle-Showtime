@@ -37,7 +37,15 @@ public final class LeagueWayCompat {
 	private static final String INTRO_SCREEN = "net.leagueway.client.gui.LeagueBattleStartScreen";
 	private static final boolean LOADED = FabricLoader.getInstance().isModLoaded("leagueway");
 
+	private static final String BATTLE_MUSIC = "net.leagueway.sound.BattleMusicManager";
+	private static final String ARENA_MUSIC = "net.leagueway.sound.MusicManager";
+
 	private static boolean looked;
+	private static boolean lookedMusic;
+	private static Method battleMusicActive;
+	private static Method battleMusicStop;
+	private static Method arenaBattle;
+	private static Method arenaMusicPlaying;
 	private static Field lastBattle;
 	private static Method activeSound;
 
@@ -93,6 +101,63 @@ public final class LeagueWayCompat {
 			activeSound = null;
 			return false;
 		}
+	}
+
+	/**
+	 * Whether LeagueWay's own music has the floor: one of its arena battles, or its arena music playing. Ours then gives
+	 * way (2026-12-13).
+	 */
+	public static boolean arenaMusic() {
+		if (!LOADED || !lookMusic()) {
+			return false;
+		}
+		return call(arenaBattle) || call(arenaMusicPlaying);
+	}
+
+	/**
+	 * Our battle music plays outside LeagueWay's arenas: its battle music stops (2026-12-13). Its intro is already
+	 * skipped ({@link #beforeBattleScreen}), but other paths still started it, and both played at once in Phantasmon's
+	 * Ghost battles and in plain Cobblemon battles. Called every tick while ours plays.
+	 */
+	public static void silenceBattleMusic() {
+		if (!LOADED || !lookMusic() || battleMusicStop == null || !call(battleMusicActive)) {
+			return;
+		}
+		try {
+			battleMusicStop.invoke(null);
+			LOG.debug("LeagueWay's battle music stopped: Showtime's plays");
+		} catch (ReflectiveOperationException | RuntimeException ex) {
+			LOG.warn("Could not stop LeagueWay's battle music: both may play", ex);
+			battleMusicStop = null;
+		}
+	}
+
+	/** A no-argument static method answering a boolean; false when it is missing or fails. */
+	private static boolean call(Method method) {
+		if (method == null) {
+			return false;
+		}
+		try {
+			return Boolean.TRUE.equals(method.invoke(null));
+		} catch (ReflectiveOperationException | RuntimeException ex) {
+			return false;
+		}
+	}
+
+	private static boolean lookMusic() {
+		if (!lookedMusic) {
+			lookedMusic = true;
+			try {
+				Class<?> battle = Class.forName(BATTLE_MUSIC);
+				battleMusicActive = battle.getMethod("hasActiveSession");
+				battleMusicStop = battle.getMethod("stop");
+				arenaBattle = battle.getMethod("hasAuthoritativeBattle");
+				arenaMusicPlaying = Class.forName(ARENA_MUSIC).getMethod("isPlaying");
+			} catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+				LOG.warn("LeagueWay is loaded but its music could not be found: both battle musics may play", ex);
+			}
+		}
+		return true;
 	}
 
 	private static boolean look() {
