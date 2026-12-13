@@ -69,7 +69,12 @@ private static final int BLACK = 0xFF1A1A1A;
 	}
 
 	private enum Style {
-		NOTE, SELECT, SWITCH, SLIDER, BUTTONS
+		NOTE, SELECT, SWITCH, SLIDER, BUTTONS,
+		/**
+		 * A game's foldable separator in the music list (2026-12-13): {@code click} folds it, {@code side} switches its
+		 * tracks, {@code on} = all of them on, {@code value} 1 = open, {@code sideText} = how many are on.
+		 */
+		GROUP
 	}
 
 	/** Music page filter: the favourite tracks. */
@@ -562,8 +567,28 @@ private static final int BLACK = 0xFF1A1A1A;
 			MusicSettings.setEnabled(files, false);
 			rebuild();
 		}, Component.translatable(KEY + "music.disable_all")));
+		for (com.mystaria.showtime.audio.MusicGroups.Group<ResourceLocation> group : BattleMusic.groups(files)) {
+			List<ResourceLocation> tracks = group.items();
+			boolean open = !MusicSettings.collapsed(group.id());
+			long on = tracks.stream().filter(MusicSettings::enabled).count();
+			rows.add(new Row(Style.GROUP, BattleMusic.gameName(group.id()), on == tracks.size(), open ? 1 : 0, () -> {
+				MusicSettings.setCollapsed(group.id(), open);
+				rebuild();
+				scrollTo(scroll); // folding shortens the list
+			}, () -> {
+				MusicSettings.setEnabled(tracks, on != tracks.size());
+				rebuild();
+			}, Component.translatable(KEY + "music.group.count", on, tracks.size())));
+			if (open) {
+				trackRows(tracks);
+			}
+		}
+	}
+
+	/** A game group's tracks: switch, listen, star. */
+	private void trackRows(List<ResourceLocation> files) {
 		for (ResourceLocation file : files) {
-			rows.add(new Row(Style.SWITCH, Component.literal(BattleMusic.title(file)), MusicSettings.enabled(file), 0, () -> {
+			rows.add(new Row(Style.SWITCH, Component.literal(BattleMusic.trackTitle(file)), MusicSettings.enabled(file), 0, () -> {
 				MusicSettings.setEnabled(file, !MusicSettings.enabled(file));
 				rebuild();
 			}, () -> {
@@ -984,6 +1009,23 @@ private static final int BLACK = 0xFF1A1A1A;
 						textW -= 22;
 					}
 				}
+				case GROUP -> {
+					// A raised bar rather than a sunken row: it heads the tracks below it.
+					g.fillGradient(x, y, x + w, y + ROW_H, hovered ? LIGHT : EDGE, hovered ? EDGE : RAISED);
+					raised(g, x, y, x + w, y + ROW_H);
+					g.fill(x, y, x + 3, y + ROW_H, ACCENT);
+					centered(g, Component.literal(row.value() > 0 ? "▼" : "▶"), x + 11, y + 5, 10, ACCENT);
+					int pillX = x + w - 26;
+					g.fill(pillX + 1, y + 3, pillX + 19, y + 15, BLACK);
+					g.fill(pillX, y + 4, pillX + 20, y + 14, BLACK);
+					g.fillGradient(pillX + 1, y + 4, pillX + 19, y + 14, row.on() ? ACCENT_DIM : DARK, row.on() ? ACCENT : PANEL);
+					int knobX = row.on() ? pillX + 11 : pillX + 2;
+					g.fill(knobX - 1, y + 4, knobX + 8, y + 14, BLACK);
+					g.fillGradient(knobX, y + 5, knobX + 7, y + 13, WHITE, MUTED);
+					centered(g, row.sideText(), x + w - 48, y + 5, 36, MUTED);
+					text(g, row.text().copy().withStyle(s -> s.withBold(true)), x + 20, y + 5, w - 90, WHITE);
+					continue;
+				}
 				case BUTTONS -> {
 					int half = (w - 4) / 2;
 					for (int b = 0; b < 2; b++) {
@@ -1090,6 +1132,8 @@ private static final int BLACK = 0xFF1A1A1A;
 			Runnable action;
 			if (row.style() == Style.BUTTONS) {
 				action = mouseX < x + w / 2 ? row.click() : row.side();
+			} else if (row.style() == Style.GROUP) {
+				action = inside(mouseX, mouseY, x + w - 28, rowY(i), 28, ROW_H) ? row.side() : row.click();
 			} else if (row.star() != null && inside(mouseX, mouseY, x + w - 70, rowY(i), 18, ROW_H)) {
 				action = row.star();
 			} else {

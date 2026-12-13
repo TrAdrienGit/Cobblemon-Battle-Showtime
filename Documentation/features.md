@@ -286,6 +286,10 @@ remove it from roadmap.md.
   `<game>_` prefix of the file names, and a Favourites filter. Untick tracks there, star favourites, enable or
   disable every track shown at once, and "Only play my favourites" (a folder without a ticked favourite plays all its
   ticked tracks). Volume on top of Minecraft's Music slider.
+- The tracks are grouped by game (2026-12-13), under every filter: a raised separator per game with its full name
+  (`music.game.<code>` in the lang files), how many of its tracks are on (`7/9`), a switch for all of them, and a fold
+  arrow. Groups are sorted by their name in the player's language, unknown games last ("Other"); folded games are
+  remembered (`MusicGroups`, `MusicSettings.collapsed`). Phantasmon's music page does the same.
 
 ## Menu and settings (`gui/`, `config/`)
 

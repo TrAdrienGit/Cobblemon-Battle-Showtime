@@ -259,7 +259,8 @@ stands in (biome, climate, underground, under water) instead of `ambiance` and `
 LeagueWay installed, its intro plays instead of Showtime's. `cameraVersion`: 0 = always the latest camera.
 `calmEffects`: no strobe nor darkness flickers, softer flashes, no screen filter on the battle's moments, half the
 particles. `config/cobblemon_battle_showtime-music.json` holds the
-unticked tracks (`disabled`), the favourites (`favorites`) and `onlyFavorites`;
+unticked tracks (`disabled`), the favourites (`favorites`), `onlyFavorites` and the folded game groups of the music
+list (`collapsed`, game codes such as `gsc`, or `other`);
 `config/cobblemon_battle_showtime-intros.json` the same for the intros, by intro name. Both are written atomically; a missing or broken file means the defaults.
 
 ## Artwork (`art/`)

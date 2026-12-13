@@ -35,6 +35,8 @@ public final class MusicSettings {
 		Set<String> disabled = new TreeSet<>();
 		Set<String> favorites = new TreeSet<>();
 		boolean onlyFavorites;
+		/** The music lists' game groups the player folded (2026-12-13): open unless listed. */
+		Set<String> collapsed = new TreeSet<>();
 	}
 
 	private MusicSettings() {
@@ -83,6 +85,20 @@ public final class MusicSettings {
 		save();
 	}
 
+	/** Whether a game group of the music lists is folded (its id: {@link MusicGroups.Group#id()}). */
+	public static boolean collapsed(String group) {
+		return get().collapsed.contains(group);
+	}
+
+	public static void setCollapsed(String group, boolean collapsed) {
+		if (collapsed) {
+			get().collapsed.add(group);
+		} else {
+			get().collapsed.remove(group);
+		}
+		save();
+	}
+
 	private static Stored get() {
 		if (stored == null) {
 			stored = new Stored();
@@ -95,6 +111,7 @@ public final class MusicSettings {
 						stored.disabled.addAll(read.disabled == null ? Set.of() : read.disabled);
 						stored.favorites.addAll(read.favorites == null ? Set.of() : read.favorites);
 						stored.onlyFavorites = read.onlyFavorites;
+						stored.collapsed.addAll(read.collapsed == null ? Set.of() : read.collapsed);
 					}
 				} catch (IOException | RuntimeException ex) {
 					LOG.warn("Cannot read {}: all music files on", path, ex);

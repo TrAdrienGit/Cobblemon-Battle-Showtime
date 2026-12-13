@@ -273,6 +273,40 @@ public final class BattleMusic {
 		return title.toString().trim();
 	}
 
+	/**
+	 * A file's game code ({@code gsc} for {@code gsc_rival_battle}), or null when its name starts with no known game:
+	 * the music lists group files by it ({@link MusicGroups}).
+	 */
+	public static String game(ResourceLocation file) {
+		String name = baseName(file);
+		int split = name.indexOf('_');
+		String code = split > 0 ? name.substring(0, split) : null;
+		return code != null && GAMES.containsKey(code) ? code : null;
+	}
+
+	/** A file's title without its game ("Rival Battle"), for a list already grouped by game; else {@link #title}. */
+	public static String trackTitle(ResourceLocation file) {
+		String full = title(file);
+		int split = game(file) == null ? -1 : full.indexOf(" · ");
+		return split < 0 ? full : full.substring(split + 3);
+	}
+
+	/** A group's shown name: the game's full name ({@code music.game.<code>}), or "Other". */
+	public static net.minecraft.network.chat.Component gameName(String group) {
+		return net.minecraft.network.chat.Component.translatable("cobblemon_battle_showtime.music.game." + group);
+	}
+
+	/** The files grouped by game, groups sorted by their name in the player's language, unknown games last. */
+	public static List<MusicGroups.Group<ResourceLocation>> groups(List<ResourceLocation> files) {
+		return MusicGroups.group(files, BattleMusic::game, group -> gameName(group).getString());
+	}
+
+	private static String baseName(ResourceLocation file) {
+		String path = file.getPath();
+		String name = path.substring(path.lastIndexOf('/') + 1);
+		return name.endsWith(".ogg") ? name.substring(0, name.length() - 4) : name;
+	}
+
 	/** Source game acronyms of the resource pack's file names, as shown. */
 	private static final java.util.Map<String, String> GAMES = java.util.Map.ofEntries(
 			java.util.Map.entry("rb", "RB"), java.util.Map.entry("rby", "RBY"), java.util.Map.entry("gsc", "GSC"),
