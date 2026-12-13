@@ -142,7 +142,18 @@ public final class BattleShowtime {
 		if (stage == null || !(stage.pokemonAt(visual.pnx()) instanceof PokemonEntity target)) {
 			return;
 		}
+		if (outside()) {
+			// Watching from outside the battle screen (R, moving around): the camera stays the player's (2026-12-13).
+			playInWorld(visual, target);
+			return;
+		}
 		begin(which, target, visual, which == Kind.TERA ? visual.teraType() : null);
+	}
+
+	/** Whether the player put the battle screen away (Cobblemon's R) to move around: no set piece takes the camera then. */
+	private static boolean outside() {
+		var battle = com.cobblemon.mod.common.client.CobblemonClient.INSTANCE.getBattle();
+		return battle != null && battle.getMinimised();
 	}
 
 
@@ -409,7 +420,8 @@ public final class BattleShowtime {
 		if (!playing()) {
 			return;
 		}
-		if (entity.isRemoved()) {
+		if (entity.isRemoved() || outside()) {
+			// Gone out of the battle screen mid-way: the change lands at once and the camera is the player's again.
 			finish();
 			return;
 		}

@@ -149,6 +149,8 @@ remove it from roadmap.md.
 
 - Mega Evolution, Primal Reversion, Z-Power and Terastallization each have a set piece on both clients; the battle
   screen steps aside meanwhile.
+- A player who put the battle screen away (Cobblemon's R, to move around) keeps their camera (2026-12-13): the change
+  plays in the world only, as for a battle seen from afar; putting the screen away mid-way ends the set piece at once.
 - Since 2026-11-25 they are staged in the world, like the games' cut scenes, instead of a 2D layer: each starts on the
   trainer (the stage's trainer nearest to the Pokémon), follows the power to the Pokémon, then stays on it. The 2D
   layer keeps only the letterbox and the flashes between moments.
