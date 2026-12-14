@@ -20,7 +20,7 @@ Two kinds of battle feed it:
 
 | Setting | Value |
 |---|---|
-| Distribution | public GitHub, Modrinth and CurseForge |
+| Distribution | public GitHub and CurseForge (Modrinth dropped 2026-12-14) |
 | Main branch | main |
 | Commit | after her in-game validation |
 | Push | with the commit |
@@ -43,7 +43,7 @@ Two kinds of battle feed it:
 | JSON formats: moves, ambiances, animations, music, config | [`Documentation/data-formats.md`](Documentation/data-formats.md) |
 | Other mods we must live with (DeltaClient, Iris, Battle Extras…) | [`Documentation/compatibility.md`](Documentation/compatibility.md) |
 | Building, running, testing in game | [`Documentation/testing.md`](Documentation/testing.md) |
-| Publishing on Modrinth / CurseForge | [`Documentation/publication/`](Documentation/publication/) |
+| Publishing on CurseForge | [`Documentation/publication/`](Documentation/publication/) |
 
 ## Build
 
@@ -96,9 +96,9 @@ change that adds a new one.
 
 ## Update check
 
-`UpdateChecker` reads Modrinth's API with the slug `cobblemon-battle-showtime` (constant `SLUG`): if the project is
-published under another slug, change it there. Version numbers are compared numerically (`1.10.0` > `1.9.2`), so keep
-`version` in `gradle.properties` and the Modrinth version number identical.
+`UpdateChecker` reads the latest GitHub release of this repository (constant `API`, its tag `v<version>`) and links to
+the CurseForge page (constant `PAGE`). Version numbers are compared numerically (`1.10.0` > `1.9.2`), so keep `version`
+in `gradle.properties`, the release tag and the CurseForge file version identical.
 
 ## The music resource pack
 
