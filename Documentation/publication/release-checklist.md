@@ -180,6 +180,32 @@ Stadiums built of Minecraft's own blocks, shader-friendly.
 Requires Fabric API and Cobblemon 1.8.1+. Optional: Player Animation Library, Mod Menu, Iris.
 ```
 
+### Changelog 1.8.0
+
+Released 2026-12-14 at exactly 1.8.0: built with `./gradlew check publishToMavenLocal uploadToCloud`, which skips the
+local version bump. Release `v1.8.0` with the jar and the template zip (unchanged). Phantasmon 0.3.0 needs 1.8.0+.
+
+```
+Pokémon that move like in the anime: a new default camera, "Animation", where every Pokémon has its own spot on the field and moves about it.
+
+- **Animation camera (new default)**: each Pokémon has a home spot on the field; physical moves dash it into contact, targets stagger and drag themselves back, missed moves are dodged, Roar and Dragon Tail blow it back to its trainer, two-turn moves charge first
+- Flyers hover at their height; ground and air meet by leaps and dives; Fly, Dig and Phantom Force leave sight between their turns; Roost, Smack Down, Gravity and Magnet Rise change layers
+- Works in singles and doubles, and for battles seen from afar; spectators get shots from the side of the field
+- The "Revolution" and "Legacy" cameras stay available in the menu
+- The music list is grouped by game under foldable headers, with a switch for each game
+- LeagueWay's battle music is silenced while Showtime's plays
+- When you put the battle screen away, the Mega, Z-Move and Tera set pieces leave the camera to you
+- Choosing "No ambiance" in the menu no longer cuts the ambiance of a battle already running
+- Lighter on the CPU with trainer NPCs and shader packs around
+- The update notice reads the latest version from GitHub and links to the CurseForge page
+
+**Files**
+- `cobblemon-battle-showtime-1.8.0.jar`: the mod.
+- `Cobblemon-Battle-Showtime-Resource-Pack-template.zip`: an empty resource pack to fill with your own battle, victory and defeat music.
+
+Requires Fabric API and Cobblemon 1.8.1+. Optional: Player Animation Library, Mod Menu, Iris.
+```
+
 ### Changelog 1.7.95
 
 Released 2026-12-07 at the version the local builds had reached, with no feature bump (Gwen's choice): release
