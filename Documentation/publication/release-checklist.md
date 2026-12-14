@@ -1,5 +1,8 @@
 # Publishing on Modrinth and CurseForge: release checklist
 
+> **CurseForge only (decided 2026-12-14).** Showtime is published on CurseForge; publishing on Modrinth was dropped.
+> The Modrinth rows and sections below are kept for reference only.
+
 Page text for both sites: [`description.md`](description.md). Both accept Markdown; on CurseForge, pick the Markdown
 editor when pasting. Replace the `<!-- GIF / Screenshot -->` comments with your images, once they are uploaded to the
 gallery.
