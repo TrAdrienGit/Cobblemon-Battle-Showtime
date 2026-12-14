@@ -16,7 +16,6 @@ as a bug is found and not fixed right away.
 
 | Bug | Effect | How to fix |
 |---|---|---|
-| Choosing "no ambiance" in the menu near a battle seen from afar stops that battle's ambiance | Rare | In `BattleAmbiance.preview`, do nothing when the id is `none` and a non-preview ambiance plays. |
 | Cobblemon logs an error at every move for models whose data names an animation they lack (Moltres' "special") | Log noise, not ours | Cobblemon's own lookup; Showtime caches its own check (`MoveLunge.KNOWN`). Report upstream. |
 
 ## Performance

@@ -1021,6 +1021,11 @@ private static boolean irisChecked;
 
 	/** The menu's preview: around the player for 30 s ({@code none} stops it). */
 	public static void preview(String id) {
+		if (NONE.equals(id) && active != null) {
+			// Only a preview stops: a battle's ambiance, one seen from afar included, plays on.
+			endPreview();
+			return;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		BiomeScenes.forget();
 		begin(Ambiances.resolve(id, ownStadium()), mc.player == null ? List.of() : List.of(mc.player.getUUID()), PREVIEW_TICKS);
