@@ -88,7 +88,7 @@ Two kinds of battle feed it:
 
 `BattleCameraDirector` keeps the battle's state and forwards to the camera version playing (players only see their
 names: Legacy, Revolution, Animation): v1 is its own shots, v2 is `BattleCameraV2` (Pokémon Battle Revolution style, block and people avoidance, damped), v3 is `BattleCameraV3` (anime:
-the Pokémon move about the field, `move.anime`; v2's shots until it gets its own, see anime-movement-plan.md). All
+the Pokémon move about the field, `move.anime`, with its own shots that film from the side of the two Pokémon). All
 three read the same `BattleField`. The setting stores 0 for
 "latest", the default: a new camera becomes the default for everyone who never picked one. To add a v3: a new class
 beside `BattleCameraV2`, forward to it like v2, and raise `LATEST_CAMERA`. Never delete an older camera in the same

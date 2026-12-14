@@ -12,7 +12,7 @@ remove it from roadmap.md.
 | Wild Pokémon | No (by design) | No | No | No | No |
 | Foreign battle through the API | Driven by that mod | Yes | Yes | Yes | Yes |
 
-## Camera (`battle/BattleCameraDirector`, `battle/BattleCameraV2`, `battle/BattleCinematic`)
+## Camera (`battle/BattleCameraDirector`, `battle/BattleCameraV2`, `battle/BattleCameraV3`, `battle/BattleCinematic`)
 
 - **Third camera (v3, "anime", default since 2026-12-07, `BattleCameraV3`)**: the Pokémon move about the field
   (`move.anime`, singles and doubles; see anime-movement-plan.md). Each Pokémon has a home spot on a surveyed field

@@ -12,6 +12,9 @@ server and nothing for the other players to install.
 - **Cinematic camera**: low shots at the Pokémon's height, drifting slowly and joined by cuts, as in the stadium
   games; each move is filmed behind the attacker, then cuts to the target on the hit. It keeps clear of blocks and
   people. Switch to the free camera at any time with one click.
+- **Pokémon that move like in the anime** (the default "Animation" camera): each Pokémon has its own spot on the
+  field, dashes to its target for a physical move, leaps, dives from the air, staggers when hit and dodges a miss, in
+  singles and doubles alike. The "Revolution" and "Legacy" cameras stay available in the menu.
 - **Sixteen battle intros**: player-versus-player battles open on an intro after a Pokémon game, from the Game Boy
   to today; pick your favourites, by generation, in the menu.
 - **884 redrawn moves**: every move gets its own effect, built from Minecraft particles, blocks and items (no asset
@@ -37,7 +40,7 @@ server and nothing for the other players to install.
 - **Animated trainers** (with Player Animation Library): guard, throw, recall, attack order, victory and defeat, with
   several animation profiles to pick from.
 - **Your own battle music**: drop `.ogg` files in a resource pack for battles, victories and defeats; pick,
-  skip and set the volume right from the battle screen.
+  skip and set the volume right from the battle screen. The track list is grouped by game under foldable headers.
 
 | Battle | Intro | Camera | Music | Moves, balls, effects | Mega / Z / Tera |
 |---|---|---|---|---|---|
