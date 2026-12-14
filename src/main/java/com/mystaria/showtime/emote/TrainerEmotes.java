@@ -88,6 +88,10 @@ public final class TrainerEmotes {
 
 	private static final EmotePlayer PLAYER = create();
 	private static final Map<UUID, Trainer> TRAINERS = new HashMap<>();
+	/** {@link #scanned}: opponents looked up by walking the entities this second, null for not found. */
+	private static final Map<UUID, Entity> SCANNED = new HashMap<>();
+	private static long scannedAt;
+	private static Object scannedLevel;
 	private static final Set<String> MISSING = new HashSet<>();
 	/** A battle is on: trainers go back to the guard between moments; else they stop once their moment is over. */
 	private static boolean inBattle;
@@ -201,13 +205,8 @@ public final class TrainerEmotes {
 		}
 		for (UUID uuid : state.opponents) {
 			Entity opponent = ShowtimeHooks.player(mc.level, uuid);
-			if (opponent == null && mc.level != null) {
-				for (Entity candidate : mc.level.entitiesForRendering()) {
-					if (uuid.equals(candidate.getUUID())) {
-						opponent = candidate;
-						break;
-					}
-				}
+			if (opponent == null) {
+				opponent = scanned(mc.level, uuid);
 			}
 			if (opponent != null) {
 				double dx = opponent.getX() - entity.getX();
@@ -219,6 +218,34 @@ public final class TrainerEmotes {
 			}
 		}
 		return fallback;
+	}
+
+	/**
+	 * An opponent that is not a player (an NPC trainer), found by walking every entity: kept for a second, since
+	 * {@link #facingYaw} asks per trainer and per frame. Not found is kept too, so a missing one costs one walk a second.
+	 */
+	private static Entity scanned(net.minecraft.client.multiplayer.ClientLevel level, UUID uuid) {
+		long now = level.getGameTime();
+		if (now - scannedAt >= 20 || now < scannedAt || scannedLevel != level) {
+			SCANNED.clear();
+			scannedAt = now;
+			scannedLevel = level;
+		}
+		if (SCANNED.containsKey(uuid)) {
+			Entity known = SCANNED.get(uuid);
+			if (known == null || !known.isRemoved()) {
+				return known;
+			}
+		}
+		Entity found = null;
+		for (Entity candidate : level.entitiesForRendering()) {
+			if (uuid.equals(candidate.getUUID())) {
+				found = candidate;
+				break;
+			}
+		}
+		SCANNED.put(uuid, found);
+		return found;
 	}
 
 	/** {@code trainer} acts {@code moments} in turn, after what it is playing now (the guard is cut short). */
@@ -304,6 +331,8 @@ public final class TrainerEmotes {
 	public static void reset() {
 		stopAll();
 		inBattle = false;
+		SCANNED.clear();
+		scannedLevel = null;
 	}
 
 	/** Every client tick: the next moment, the guard again, or the end. */

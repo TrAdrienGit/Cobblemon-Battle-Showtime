@@ -94,6 +94,10 @@ final class PlayerAnimatorEmotes implements EmotePlayer {
 		private static java.lang.reflect.Method inUse;
 		private static Object iris;
 		private static boolean checked;
+		/** Iris' answer, asked by reflection at most every 250 ms instead of for every bent bone. */
+		private static boolean on;
+		private static long askedAt;
+		private static final long ASK_EVERY_NS = 250_000_000L;
 
 		@Override
 		public dev.kosmx.playerAnim.core.util.Vec3f get3DTransform(String modelName, dev.kosmx.playerAnim.api.TransformType type,
@@ -115,11 +119,19 @@ final class PlayerAnimatorEmotes implements EmotePlayer {
 					inUse = null; // no Iris: no shader pack
 				}
 			}
-			try {
-				return inUse != null && (boolean) inUse.invoke(iris);
-			} catch (ReflectiveOperationException ex) {
+			if (inUse == null) {
 				return false;
 			}
+			long now = System.nanoTime();
+			if (askedAt == 0 || now - askedAt >= ASK_EVERY_NS) {
+				askedAt = now;
+				try {
+					on = (boolean) inUse.invoke(iris);
+				} catch (ReflectiveOperationException ex) {
+					on = false;
+				}
+			}
+			return on;
 		}
 	}
 

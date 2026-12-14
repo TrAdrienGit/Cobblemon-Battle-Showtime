@@ -18,13 +18,6 @@ as a bug is found and not fixed right away.
 |---|---|---|
 | Cobblemon logs an error at every move for models whose data names an animation they lack (Moltres' "special") | Log noise, not ours | Cobblemon's own lookup; Showtime caches its own check (`MoveLunge.KNOWN`). Report upstream. |
 
-## Performance
-
-| Item | Effect | How to fix |
-|---|---|---|
-| `TrainerEmotes.facingYaw` scans every entity, per trainer and per frame, when the opponent is not a player | Light cost in a crowded world | Cache the opponent entity by UUID, refreshed every second. |
-| `PlayerAnimatorEmotes` checks "shaders on?" by reflection for every bent bone | Light cost | Read Iris' state once per frame and keep it. |
-
 ## Polish
 
 | Item | Effect | How to fix |
